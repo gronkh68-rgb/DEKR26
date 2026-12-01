@@ -1,0 +1,91 @@
+import os
+import subprocess
+import tempfile
+import unittest
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+import rhythmloop as rl
+
+
+def ball_frames(period, repeats, bounces=1, size=64):
+    """Ball faellt/springt; Aufprall (max. Geschwindigkeit) am Periodenanfang je Bounce."""
+    frames = []
+    seg = period // bounces
+    for _ in range(repeats):
+        for i in range(period):
+            t = (i % seg) / seg                      # 0..1 pro Sprung
+            y = int((1 - abs(2 * t - 1) ** 0.5 * 0 - (1 - (2 * t - 1) ** 2)) * 40) + 8
+            im = Image.new("RGB", (size, size), (10, 10, 30))
+            ImageDraw.Draw(im).ellipse([24, y, 40, y + 16], fill=(255, 200, 0))
+            frames.append(im)
+    return frames
+
+
+def save_gif(frames, path, ms=40):
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=ms, loop=0)
+
+
+class T(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.d = tempfile.mkdtemp()
+
+    def p(self, n):
+        return os.path.join(self.d, n)
+
+    def test_periodic_loop_detected(self):
+        save_gif(ball_frames(20, 5), self.p("a.gif"))
+        a = rl.analyze(self.p("a.gif"))
+        self.assertEqual(a["loop"]["mode"], "periodic")
+        self.assertEqual(a["loop"]["length"], 20)
+        self.assertEqual(len(a["hits"]), 1)
+
+    def test_whole_clip_two_hits(self):
+        save_gif(ball_frames(24, 1, bounces=2), self.p("b.gif"))
+        a = rl.analyze(self.p("b.gif"))
+        self.assertEqual(a["loop"]["length"], 24)
+        self.assertEqual(len(a["hits"]), 2)
+        self.assertEqual(a["suggested_beats_per_loop"], 2)
+
+    def test_render_duration_and_hit_on_beat(self):
+        save_gif(ball_frames(24, 1, bounces=2), self.p("c.gif"))
+        r = rl.render(self.p("c.gif"), self.p("c.mp4"), bpm=120, total_beats=8, fps=30)
+        self.assertEqual(r["frames"], 120)  # 8 Beats @120 BPM = 4 s @30 fps
+        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                              "-of", "default=nw=1:nk=1", self.p("c.mp4")],
+                             capture_output=True, text=True).stdout
+        self.assertAlmostEqual(float(out), 4.0, delta=0.1)
+        # Treffer (max. Bewegung) muss jeweils nahe einem Beat (alle 15 Frames) liegen
+        fr = rl.read_frames(self.p("c.mp4"), 30, 32, 32, gray=True).reshape(120, -1).astype(np.float32)
+        m = np.abs(np.diff(fr, axis=0)).mean(1)
+        sm = m[:-1] + m[1:]
+        peaks = [i + 1 for i in range(1, len(sm) - 1) if sm[i] > sm[i - 1] and sm[i] >= sm[i + 1] and sm[i] > 0.7 * sm.max()]
+        self.assertTrue(len(peaks) >= 6)
+        for pk in peaks:
+            self.assertLessEqual(min(pk % 15, 15 - pk % 15), 2)
+
+    def test_gif_output(self):
+        save_gif(ball_frames(20, 3), self.p("d.gif"))
+        r = rl.render(self.p("d.gif"), self.p("d_out.gif"), bpm=100, total_beats=4)
+        self.assertTrue(os.path.getsize(self.p("d_out.gif")) > 0)
+        self.assertAlmostEqual(r["duration"], 2.4, delta=0.05)
+
+    def test_bpm_estimation(self):
+        sr = 22050
+        bpm = 128.0
+        x = np.zeros(sr * 20, np.float32)
+        step = int(sr * 60 / bpm)
+        for k in range(int(0.25 * sr), len(x) - 2000, step):
+            x[k:k + 1500] += (np.random.RandomState(k).randn(1500) * np.exp(-np.arange(1500) / 300)).astype(np.float32)
+        path = self.p("click.wav")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1",
+                        "-i", "-", path], input=x.tobytes(), check=True)
+        e = rl.estimate_bpm(path)
+        self.assertAlmostEqual(e["bpm"], bpm, delta=1.0)
+        self.assertAlmostEqual(e["offset"] % (60 / bpm), 0.25, delta=0.05)
+
+
+if __name__ == "__main__":
+    unittest.main()

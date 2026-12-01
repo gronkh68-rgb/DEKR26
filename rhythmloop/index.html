@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RHYTHMLOOP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#080c12;--panel:#0d141d;--line:#1b2a3a;--cyan:#00cfff;--green:#39ff14;--warn:#ff9a1f;--txt:#b8cde0;--dim:#6c8196}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:var(--txt);font:15px/1.5 'Share Tech Mono',monospace;background:var(--bg);
+ background-image:linear-gradient(rgba(0,207,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(0,207,255,.05) 1px,transparent 1px);background-size:36px 36px}
+header{padding:20px 16px 8px;max-width:1100px;margin:0 auto}
+h1{font:700 26px Orbitron,sans-serif;letter-spacing:4px;margin:0;color:var(--cyan);text-shadow:0 0 14px rgba(0,207,255,.6)}
+header p{margin:4px 0 0;color:var(--dim)}
+main{max-width:1100px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--cyan);padding:14px;box-shadow:0 0 18px rgba(0,207,255,.08)}
+.card.g{border-top-color:var(--green)}.card.o{border-top-color:var(--warn)}
+.card h2{font:500 13px Orbitron,sans-serif;letter-spacing:2px;margin:0 0 10px;color:var(--cyan)}
+.card.g h2{color:var(--green)}.card.o h2{color:var(--warn)}
+.drop{border:1px dashed var(--cyan);padding:18px;text-align:center;cursor:pointer;color:var(--dim);transition:.15s}
+.drop:hover,.drop.on{background:rgba(0,207,255,.08);box-shadow:0 0 14px rgba(0,207,255,.3) inset;color:var(--cyan)}
+.drop b{color:var(--green);font-weight:400}
+label{display:block;margin:8px 0 2px;color:var(--dim);font-size:12px;text-transform:uppercase;letter-spacing:1px}
+input,select{width:100%;background:#060a10;color:var(--txt);border:1px solid var(--line);padding:7px 9px;font:inherit}
+input:focus,select:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 8px rgba(0,207,255,.4)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{margin-top:12px;width:100%;padding:10px;background:transparent;color:var(--cyan);border:1px solid var(--cyan);font:500 13px Orbitron,sans-serif;letter-spacing:2px;cursor:pointer}
+button:hover:not(:disabled){background:rgba(0,207,255,.14);box-shadow:0 0 14px rgba(0,207,255,.5)}
+button:disabled{opacity:.35;cursor:not-allowed}
+button.go{color:var(--green);border-color:var(--green)}button.go:hover:not(:disabled){background:rgba(57,255,20,.1);box-shadow:0 0 14px rgba(57,255,20,.45)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 14px}.kv span:nth-child(odd){color:var(--dim)}
+.ok{color:var(--green)}.warn{color:var(--warn)}
+canvas{width:100%;height:110px;background:#060a10;border:1px solid var(--line);margin-top:10px;display:block}
+video,img.out{width:100%;margin-top:8px;border:1px solid var(--line);background:#000}
+#status{min-height:20px;margin-top:8px;font-size:13px}
+a{color:var(--cyan)}
+.hint{color:var(--dim);font-size:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<header><h1>RHYTHMLOOP</h1><p>&gt; GIF/Video rein &middot; Loop &amp; Treffer erkennen &middot; auf den Beat legen_</p></header>
+<main>
+ <section class="card">
+  <h2>01 // QUELLE</h2>
+  <div class="drop" id="dz">GIF / Video hier ablegen oder <b>klicken</b><input type="file" id="f" accept=".gif,.mp4,.mov,.webm,.mkv,.avi" hidden></div>
+  <div id="srcinfo" class="hint"></div>
+  <label>Audio (optional, nur MP4)</label>
+  <input type="file" id="af" accept=".mp3,.wav,.m4a,.ogg,.flac">
+  <button id="bAna" disabled>ANALYSIEREN</button>
+  <div id="status"></div>
+ </section>
+
+ <section class="card g">
+  <h2>02 // ANALYSE</h2>
+  <div class="kv" id="kv"><span>Status</span><span class="warn">noch keine Datei</span></div>
+  <canvas id="cv" width="600" height="110"></canvas>
+  <div class="hint">Kurve = Bewegung pro Frame im Loop &middot; gruene Linien = erkannte Treffer</div>
+ </section>
+
+ <section class="card o">
+  <h2>03 // RHYTHMUS</h2>
+  <div class="row">
+   <div><label>BPM</label><input id="bpm" type="number" min="30" max="300" step="0.01" value="120"></div>
+   <div><label>Beats pro Loop</label><input id="bpl" type="number" min="1" max="32" value="1"></div>
+  </div>
+  <div class="row">
+   <div><label>Laenge in Beats</label><input id="beats" type="number" min="1" max="2000" value="16"></div>
+   <div><label>Anker-Frame (leer = staerkster Treffer)</label><input id="anchor" type="number" min="0" placeholder="auto"></div>
+  </div>
+  <div class="row">
+   <div><label>Format</label><select id="fmt"><option value="mp4">MP4</option><option value="gif">GIF</option></select></div>
+   <div><label>Max. Breite</label><select id="width"><option>320</option><option selected>640</option><option>1080</option></select></div>
+  </div>
+  <label><input type="checkbox" id="snap" checked style="width:auto"> Mehrere Treffer einzeln auf Beats ziehen</label>
+  <button id="bBpm" disabled>BPM AUS AUDIO SCHAETZEN</button>
+  <button id="bGo" class="go" disabled>RENDERN</button>
+ </section>
+
+ <section class="card" id="res" style="display:none">
+  <h2>04 // ERGEBNIS</h2>
+  <div id="resinfo" class="hint"></div>
+  <div id="resmedia"></div>
+  <a id="dl" href="#">&gt; Download</a>
+ </section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const tok=new URLSearchParams(location.search).get('token');
+const api=(p,params)=>{const q=new URLSearchParams(params||{});if(tok)q.set('token',tok);return p+'?'+q};
+let srcId=null,audId=null,ana=null,audOffset=0;
+
+const status=(t,c)=>{$('status').innerHTML=c?`<span class="${c}">${t}</span>`:t};
+async function post(url,body){
+  const r=await fetch(url,{method:'POST',body});
+  const j=await r.json();
+  if(!r.ok)throw new Error(j.error||r.statusText);
+  return j;
+}
+async function upload(file){
+  return (await post(api('/api/upload',{name:file.name}),file)).id;
+}
+function pick(file){
+  if(!file)return;
+  srcId=null;ana=null;$('srcinfo').textContent=file.name+' ('+(file.size/1048576).toFixed(1)+' MB)';
+  $('bAna').disabled=false;$('bGo').disabled=true;$('dz').dataset.file='1';
+  $('dz')._file=file;
+}
+$('dz').onclick=()=>$('f').click();
+$('f').onchange=e=>pick(e.target.files[0]);
+['dragover','dragenter'].forEach(ev=>$('dz').addEventListener(ev,e=>{e.preventDefault();$('dz').classList.add('on')}));
+['dragleave','drop'].forEach(ev=>$('dz').addEventListener(ev,e=>{e.preventDefault();$('dz').classList.remove('on')}));
+$('dz').addEventListener('drop',e=>pick(e.dataTransfer.files[0]));
+$('af').onchange=()=>{audId=null;audOffset=0;$('bBpm').disabled=!$('af').files[0]};
+
+$('bAna').onclick=async()=>{
+  const file=$('dz')._file;if(!file)return;
+  $('bAna').disabled=true;
+  try{
+    status('Upload...');srcId=await upload(file);
+    status('Analyse laeuft...');ana=await post(api('/api/analyze',{id:srcId}));
+    showAna();status('Analyse fertig','ok');$('bGo').disabled=false;
+  }catch(e){status('Fehler: '+e.message,'warn')}
+  $('bAna').disabled=false;
+};
+function showAna(){
+  const l=ana.loop;
+  $('kv').innerHTML=[
+    ['Datei',`${ana.width}x${ana.height} @ ${ana.fps.toFixed(1)} fps`],
+    ['Loop',`${l.length} Frames = ${l.seconds}s (${l.mode==='periodic'?'wiederholt sich im Clip':'ganzer Clip'})`],
+    ['Konfidenz',`<span class="${l.confidence>.6?'ok':'warn'}">${Math.round(l.confidence*100)}%</span>`],
+    ['Treffer',ana.hits.map(h=>`F${h.frame}`).join(', ')],
+    ['Abstand',ana.hit_gap_seconds.join(' / ')+' s'],
+    ['Empfehlung',`${ana.suggested_beats_per_loop} Beat(s) pro Loop`]
+  ].map(([a,b])=>`<span>${a}</span><span>${b}</span>`).join('');
+  $('bpl').value=ana.suggested_beats_per_loop;
+  const c=$('cv'),x=c.getContext('2d'),m=ana.motion,mx=Math.max(...m,1e-6);
+  x.clearRect(0,0,c.width,c.height);
+  x.strokeStyle='#00cfff';x.shadowColor='#00cfff';x.shadowBlur=6;x.beginPath();
+  m.forEach((v,i)=>{const px=i/(m.length-1||1)*(c.width-8)+4,py=c.height-6-v/mx*(c.height-14);i?x.lineTo(px,py):x.moveTo(px,py)});
+  x.stroke();x.strokeStyle='#39ff14';x.shadowColor='#39ff14';
+  ana.hits.forEach(h=>{const px=h.frame/(m.length-1||1)*(c.width-8)+4;x.beginPath();x.moveTo(px,0);x.lineTo(px,c.height);x.stroke()});
+}
+$('bBpm').onclick=async()=>{
+  $('bBpm').disabled=true;
+  try{
+    status('Audio-Upload...');audId=audId||await upload($('af').files[0]);
+    status('Schaetze BPM...');const r=await post(api('/api/bpm',{id:audId}));
+    $('bpm').value=r.bpm;audOffset=r.offset;status(`BPM ${r.bpm}, erster Beat bei ${r.offset}s`,'ok');
+  }catch(e){status('Fehler: '+e.message,'warn')}
+  $('bBpm').disabled=false;
+};
+$('bGo').onclick=async()=>{
+  $('bGo').disabled=true;status('Rendere...');
+  try{
+    const p={id:srcId,bpm:$('bpm').value,bpl:$('bpl').value,beats:$('beats').value,format:$('fmt').value,
+      width:$('width').value,snap:$('snap').checked?'1':'0'};
+    if($('anchor').value!=='')p.anchor=$('anchor').value;
+    if($('af').files[0]&&p.format==='mp4'){
+      audId=audId||await upload($('af').files[0]);p.audio=audId;p.offset=audOffset;
+      delete p.beats; // Laenge ergibt sich aus der Audiodauer
+    }
+    const r=await post(api('/api/render',p));
+    const u=r.url+(tok?'?token='+encodeURIComponent(tok):'');
+    $('res').style.display='';
+    $('resmedia').innerHTML=p.format==='gif'?`<img class="out" src="${u}">`:`<video src="${u}" controls loop autoplay muted playsinline></video>`;
+    $('resinfo').textContent=`${r.bpm} BPM · ${r.total_beats} Beats · ${r.duration}s · ${r.size[0]}x${r.size[1]} @ ${r.fps}fps`;
+    $('dl').href=u+(tok?'&':'?')+'dl=1';status('Fertig','ok');
+  }catch(e){status('Fehler: '+e.message,'warn')}
+  $('bGo').disabled=false;
+};
+</script>
+</body>
+</html>

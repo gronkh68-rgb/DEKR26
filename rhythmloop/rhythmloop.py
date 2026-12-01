@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""rhythmloop - GIF/Video erkennen (Loop + Treffer) und auf einen Beat legen.
+
+Ablauf:
+  1. analyze: findet die Loop-Laenge (Abstand, nach dem sich das Bild wiederholt)
+     und die "Treffer" im Loop (Stellen mit maximaler Bewegung, z.B. Aufprall).
+  2. render:  dreht den Loop so, dass ein Treffer auf Beat 1 liegt, streckt/staucht
+     ihn auf die gewuenschte BPM und wiederholt ihn. Mehrere Treffer pro Loop
+     werden einzeln exakt auf ihre Beats gezogen (piecewise Zeitverzerrung).
+  3. bpm:     (optional) schaetzt BPM und Beat-Versatz einer Audiodatei.
+
+Abhaengigkeiten: Python 3.8+, numpy, ffmpeg/ffprobe im PATH.
+"""
+import argparse
+import json
+import math
+import subprocess
+import sys
+
+import numpy as np
+
+ANALYSIS_SIZE = 32          # Kantenlaenge der Graustufen-Thumbnails fuer die Analyse
+ANALYSIS_MAX_FRAMES = 1500  # laengere Clips werden fuer die Analyse gekappt
+
+
+# --------------------------------------------------------------------------- ffmpeg
+
+def _run(cmd, **kw):
+    try:
+        return subprocess.run(cmd, check=True, capture_output=True, **kw)
+    except FileNotFoundError:
+        raise SystemExit("ffmpeg/ffprobe nicht gefunden - bitte installieren.")
+    except subprocess.CalledProcessError as e:
+        raise SystemExit("%s fehlgeschlagen:\n%s" % (cmd[0], e.stderr.decode("utf-8", "replace")[-800:]))
+
+
+def _rate(s):
+    try:
+        a, b = str(s).split("/")
+        return float(a) / float(b) if float(b) else 0.0
+    except (ValueError, TypeError):
+        return 0.0
+
+
+def probe(path):
+    """Breite, Hoehe, FPS (auf 1..60 begrenzt), Dauer."""
+    out = _run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=width,height,avg_frame_rate,r_frame_rate:format=duration",
+                "-of", "json", path]).stdout
+    j = json.loads(out)
+    if not j.get("streams"):
+        raise SystemExit("Keine Videospur in %s" % path)
+    s = j["streams"][0]
+    fps = _rate(s.get("avg_frame_rate")) or _rate(s.get("r_frame_rate")) or 25.0
+    fps = min(max(fps, 1.0), 60.0)
+    dur = float(j.get("format", {}).get("duration") or 0)
+    return {"width": int(s["width"]), "height": int(s["height"]), "fps": fps, "duration": dur}
+
+
+def audio_duration(path):
+    out = _run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                "-of", "default=nw=1:nk=1", path]).stdout
+    return float(out.decode().strip() or 0)
+
+
+def read_frames(path, fps, w, h, gray=False, max_frames=None):
+    vf = "fps=%s,scale=%d:%d:flags=area" % (fps, w, h)
+    cmd = ["ffmpeg", "-v", "error", "-i", path, "-an", "-vf", vf]
+    if max_frames:
+        cmd += ["-frames:v", str(int(max_frames))]
+    cmd += ["-f", "rawvideo", "-pix_fmt", "gray" if gray else "rgb24", "-"]
+    raw = _run(cmd).stdout
+    c = 1 if gray else 3
+    n = len(raw) // (w * h * c)
+    if n == 0:
+        raise SystemExit("Keine Frames lesbar in %s" % path)
+    a = np.frombuffer(raw[: n * w * h * c], np.uint8)
+    return a.reshape(n, h, w) if gray else a.reshape(n, h, w, 3)
+
+
+# ------------------------------------------------------------------------ Analyse
+
+def _mad(a, b):
+    return float(np.abs(a - b).mean())
+
+
+def find_loop(g, min_len=3):
+    """g: (n, d) float32. Gibt Loop-Start, -Laenge, Konfidenz und Modus zurueck.
+
+    Modus 'periodic': der Clip enthaelt den Loop mehrfach -> kleinste Wiederholungsdistanz.
+    Modus 'whole':    der Clip ist ein einzelner Loop (typisches GIF).
+    """
+    n = len(g)
+    max_lag = n // 2
+    if max_lag > min_len + 1:
+        d = np.array([_mad(g[:-l], g[l:]) for l in range(1, max_lag + 1)])  # d[l-1]
+        tail = d[min_len - 1:]
+        base, dmin = float(np.median(tail)), float(tail.min())
+        if base > 1e-3 and (base - dmin) > 0.25 * base:
+            thr = dmin + 0.3 * (base - dmin)
+            for l in range(min_len, max_lag):
+                if d[l - 1] <= thr and d[l - 1] <= d[l - 2] and d[l - 1] <= d[l]:
+                    c = np.array([_mad(g[s], g[s + l]) for s in range(min(l, n - l))])
+                    return {"mode": "periodic", "length": l, "start": int(c.argmin()),
+                            "confidence": round(max(0.0, 1.0 - d[l - 1] / base), 3)}
+    # ganzer Clip = ein Loop; Konfidenz = wie nahtlos Ende -> Anfang
+    # Naht Ende->Anfang soll nicht groesser sein als ein normaler Frame-Schritt
+    closure = _mad(g[-1], g[0])
+    step = float(np.mean([_mad(g[i], g[i + 1]) for i in range(n - 1)] or [0.0]))
+    if step < 1e-6:
+        conf = 1.0 if closure < 1e-6 else 0.0
+    else:
+        conf = min(1.0, max(0.0, 1.0 - (closure / step - 1.0) / 3.0))
+    return {"mode": "whole", "length": n, "start": 0, "confidence": round(float(conf), 3)}
+
+
+def find_hits(seg):
+    """Treffer = Maxima der Bildaenderung im (zyklischen) Loop.
+
+    Rueckgabe: (hits, motion) - hits als Liste {frame, strength} sortiert nach Position,
+    motion[i] = Aenderung, die auf Frame i landet.
+    """
+    L = len(seg)
+    if L < 4:
+        return [{"frame": 0, "strength": 1.0}], np.zeros(L)
+    m = np.abs(np.roll(seg, -1, axis=0) - seg).reshape(L, -1).mean(1)
+    m = np.roll(m, 1)
+    sm = (np.roll(m, 1) + 2 * m + np.roll(m, -1)) / 4.0
+    peak = float(sm.max())
+    if peak < 1e-6:
+        return [{"frame": 0, "strength": 0.0}], m
+    thr = float(sm.mean() + 1.0 * sm.std())
+    cand = [i for i in range(L)
+            if sm[i] >= sm[i - 1] and sm[i] >= sm[(i + 1) % L] and sm[i] > thr]
+    cand.sort(key=lambda i: -sm[i])
+    min_dist = max(2, L // 10)
+    chosen = []
+    for i in cand:
+        if all(min(abs(i - j), L - abs(i - j)) >= min_dist for j in chosen):
+            chosen.append(i)
+    if not chosen:
+        chosen = [int(sm.argmax())]
+    hits = [{"frame": int(i), "strength": round(float(sm[i] / peak), 3)} for i in sorted(chosen)]
+    return hits, m
+
+
+def _is_even(hits, L):
+    if len(hits) < 2:
+        return False
+    f = [h["frame"] for h in hits]
+    gaps = [(f[(i + 1) % len(f)] - f[i]) % L or L for i in range(len(f))]
+    return float(np.std(gaps)) <= 0.25 * float(np.mean(gaps))
+
+
+def analyze(path, max_frames=ANALYSIS_MAX_FRAMES):
+    info = probe(path)
+    fr = read_frames(path, info["fps"], ANALYSIS_SIZE, ANALYSIS_SIZE, gray=True, max_frames=max_frames)
+    g = fr.reshape(len(fr), -1).astype(np.float32)
+    loop = find_loop(g)
+    s, L = loop["start"], loop["length"]
+    hits, motion = find_hits(g[s:s + L])
+    for h in hits:
+        h["time"] = round(h["frame"] / info["fps"], 3)
+    f = [h["frame"] for h in hits]
+    gaps = [(f[(i + 1) % len(f)] - f[i]) % L or L for i in range(len(f))] if len(f) > 1 else [L]
+    beats = len(hits) if _is_even(hits, L) else 1
+    return {
+        "file": path, "fps": info["fps"], "width": info["width"], "height": info["height"],
+        "frames_analyzed": len(g), "loop": {**loop, "seconds": round(L / info["fps"], 3)},
+        "hits": hits, "hit_gap_frames": gaps,
+        "hit_gap_seconds": [round(x / info["fps"], 3) for x in gaps],
+        "suggested_beats_per_loop": beats,
+        "motion": [round(float(x), 3) for x in motion],
+    }
+
+
+# ---------------------------------------------------------------------- Audio/BPM
+
+def estimate_bpm(path, lo=80.0, hi=160.0, seconds=90):
+    """BPM + Beat-Versatz (Sekunden bis zum ersten Beat) per Spektralfluss + Kamm-Suche."""
+    sr, hop, win = 22050, 512, 1024
+    raw = _run(["ffmpeg", "-v", "error", "-i", path, "-t", str(seconds), "-ac", "1",
+                "-ar", str(sr), "-f", "s16le", "-"]).stdout
+    x = np.frombuffer(raw, np.int16).astype(np.float32) / 32768.0
+    if len(x) < win * 8:
+        raise SystemExit("Audio zu kurz fuer BPM-Schaetzung.")
+    nfr = (len(x) - win) // hop
+    w = np.hanning(win).astype(np.float32)
+    idx = np.arange(win)[None, :] + hop * np.arange(nfr)[:, None]
+    mag = np.log1p(10.0 * np.abs(np.fft.rfft(x[idx] * w, axis=1)))
+    flux = np.maximum(0, np.diff(mag, axis=0)).sum(1)
+    flux = np.maximum(0, flux - np.convolve(flux, np.ones(43) / 43, "same"))
+    best = (-1.0, 0.0, 0.0)
+    for bpm in np.arange(lo, hi, 0.25):
+        p = 60.0 / bpm * sr / hop
+        ks = np.arange(0, int((len(flux) - p) / p))
+        for ph in np.arange(0, p, 1.0):
+            pos = np.rint(ph + ks * p).astype(int)
+            pos = pos[pos < len(flux)]
+            sc = flux[pos].mean()
+            if sc > best[0]:
+                best = (sc, float(bpm), float(ph))
+    return {"bpm": round(best[1], 2), "offset": round(best[2] * hop / sr, 3)}
+
+
+# ------------------------------------------------------------------------ Rendern
+
+def build_warp(L, hits, beats_per_loop, anchor=None, snap=True):
+    """Gibt (rotierte Frame-Reihenfolge-Offset, xs, ys) fuer np.interp(phase->Quellframe)."""
+    frames = [h["frame"] for h in hits] or [0]
+    if anchor is None:
+        a = frames[int(np.argmax([h["strength"] for h in hits]))] if hits else 0
+    else:
+        a = anchor % L
+    # Snapping nur, wenn Treffer-Anzahl = Beats und der Anker selbst ein Treffer ist
+    if snap and beats_per_loop >= 2 and len(frames) == beats_per_loop and a in frames:
+        rel = sorted((f - a) % L for f in frames)  # rel[0] == 0
+        xs = [j / beats_per_loop for j in range(beats_per_loop)] + [1.0]
+        ys = [float(r) for r in rel] + [float(L)]
+    else:
+        xs, ys = [0.0, 1.0], [0.0, float(L)]
+    return a, xs, ys
+
+
+def render(path, out, bpm, beats_per_loop=None, total_beats=None, anchor=None, fps=None,
+           max_width=640, audio=None, audio_offset=0.0, snap=True, analysis=None):
+    ana = analysis or analyze(path)
+    L, s = ana["loop"]["length"], ana["loop"]["start"]
+    bpl = beats_per_loop or ana["suggested_beats_per_loop"]
+    is_gif = out.lower().endswith(".gif")
+    if fps is None:
+        fps = 25 if is_gif else 30
+    w = min(ana["width"], max_width)
+    w -= w % 2
+    h = int(round(ana["height"] * w / ana["width"]))
+    h -= h % 2
+    frames = read_frames(path, ana["fps"], w, h, max_frames=s + L)[s:s + L]
+    L = len(frames)
+    a, xs, ys = build_warp(L, ana["hits"], bpl, anchor, snap)
+    frames = np.roll(frames, -a, axis=0)
+    blobs = [f.tobytes() for f in frames]
+
+    if total_beats is None:
+        if audio:
+            total_beats = max(bpl, math.ceil((audio_duration(audio) - audio_offset) * bpm / 60.0))
+        else:
+            total_beats = 16
+    if not audio:
+        total_beats = int(math.ceil(total_beats / bpl) * bpl)
+    n_out = int(round(total_beats * 60.0 / bpm * fps))
+
+    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+           "-s", "%dx%d" % (w, h), "-r", str(fps), "-i", "-"]
+    if audio and not is_gif:
+        cmd += ["-ss", "%.3f" % audio_offset, "-i", audio, "-map", "0:v", "-map", "1:a",
+                "-c:a", "aac", "-b:a", "192k", "-shortest"]
+    if is_gif:
+        cmd += ["-vf", "split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse", "-loop", "0"]
+    else:
+        cmd += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart"]
+    cmd.append(out)
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        for k in range(n_out):
+            phase = ((k / fps) * bpm / 60.0 / bpl) % 1.0
+            src = min(int(np.interp(phase, xs, ys)), L - 1)
+            p.stdin.write(blobs[src])
+        p.stdin.close()
+        err = p.stderr.read().decode("utf-8", "replace")
+        code = p.wait()
+        p.stderr.close()
+        if code != 0:
+            raise SystemExit("ffmpeg-Fehler:\n" + err[-800:])
+    except BrokenPipeError:
+        err = p.stderr.read().decode("utf-8", "replace")
+        p.stderr.close()
+        raise SystemExit("ffmpeg-Fehler:\n" + err[-800:])
+    return {"out": out, "bpm": bpm, "beats_per_loop": bpl, "total_beats": total_beats,
+            "frames": n_out, "fps": fps, "duration": round(n_out / fps, 3), "size": [w, h]}
+
+
+# --------------------------------------------------------------------------- CLI
+
+def _print_analysis(a):
+    lp = a["loop"]
+    print("Datei:        %s (%dx%d, %.2f fps)" % (a["file"], a["width"], a["height"], a["fps"]))
+    print("Loop:         %d Frames = %.3f s  [%s, Konfidenz %.0f%%, Start Frame %d]"
+          % (lp["length"], lp["seconds"], lp["mode"], lp["confidence"] * 100, lp["start"]))
+    print("Treffer:      %d" % len(a["hits"]))
+    for h in a["hits"]:
+        print("   Frame %4d  (%.3f s)  Staerke %.2f" % (h["frame"], h["time"], h["strength"]))
+    print("Abstaende:    %s s" % a["hit_gap_seconds"])
+    print("Empfehlung:   --beats-per-loop %d" % a["suggested_beats_per_loop"])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("analyze", help="Loop und Treffer erkennen")
+    p.add_argument("input")
+    p.add_argument("--json", action="store_true")
+
+    p = sub.add_parser("bpm", help="BPM + Beat-Versatz einer Audiodatei schaetzen")
+    p.add_argument("audio")
+
+    p = sub.add_parser("render", help="Rhythmus-Video/GIF erzeugen")
+    p.add_argument("input")
+    p.add_argument("-o", "--out", required=True, help="Ziel (.mp4 oder .gif)")
+    p.add_argument("--bpm", default="120", help="Zahl oder 'auto' (benoetigt --audio)")
+    p.add_argument("--beats-per-loop", type=int, help="Beats, die ein Loop dauert (Standard: Empfehlung der Analyse)")
+    p.add_argument("--beats", type=int, help="Gesamtlaenge in Beats (Standard 16, mit Audio: Audiolaenge)")
+    p.add_argument("--anchor", type=int, help="Loop-Frame, der auf Beat 1 liegen soll (Standard: staerkster Treffer)")
+    p.add_argument("--no-snap", action="store_true", help="Mehrere Treffer nicht einzeln auf Beats ziehen")
+    p.add_argument("--fps", type=float)
+    p.add_argument("--max-width", type=int, default=640)
+    p.add_argument("--audio", help="Audio untermischen (nur mp4)")
+    p.add_argument("--audio-offset", type=float, help="Sekunden bis zum ersten Beat im Audio (Standard: bei --bpm auto geschaetzt, sonst 0)")
+
+    a = ap.parse_args(argv)
+    if a.cmd == "analyze":
+        r = analyze(a.input)
+        if a.json:
+            print(json.dumps(r, indent=2))
+        else:
+            _print_analysis(r)
+    elif a.cmd == "bpm":
+        print(json.dumps(estimate_bpm(a.audio)))
+    else:
+        off = a.audio_offset
+        if a.bpm == "auto":
+            if not a.audio:
+                raise SystemExit("--bpm auto braucht --audio")
+            est = estimate_bpm(a.audio)
+            bpm, off = est["bpm"], (est["offset"] if off is None else off)
+            print("BPM geschaetzt: %s, Beat-Versatz %.3f s" % (bpm, off))
+        else:
+            bpm = float(a.bpm)
+        res = render(a.input, a.out, bpm, a.beats_per_loop, a.beats, a.anchor, a.fps,
+                     a.max_width, a.audio, off or 0.0, not a.no_snap)
+        print(json.dumps(res))
+
+
+if __name__ == "__main__":
+    main()
