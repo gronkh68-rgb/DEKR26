@@ -116,6 +116,12 @@ main{grid-template-columns:minmax(260px,320px) minmax(0,1fr) minmax(260px,320px)
 .clipc{flex:1 1 280px;max-width:640px;min-width:0}
 .bd video,.bd img.out{max-height:58vh;object-fit:contain}
 @media (max-width:1050px){main{grid-template-columns:minmax(0,1fr)}.stage{order:-1}}
+.tools2{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.tools2 button{margin-top:8px;padding:8px 4px}
+.tools select{width:auto;min-width:110px}
+.tools label{margin-top:0}
+#bZip{display:none;width:auto;padding:8px 14px}
+kbd{font:11px var(--mono);border:1px solid var(--line-strong);padding:0 5px;color:var(--text)}
 </style>
 </head>
 <body class="dk-page" data-theme="cyber">
@@ -151,9 +157,12 @@ main{grid-template-columns:minmax(260px,320px) minmax(0,1fr) minmax(260px,320px)
  <section class="card g" id="tl" style="display:none">
   <h2>// 04 BD-Timeline</h2>
   <div class="hint">Klick oder ziehen = scrubben &middot; gelbe Marker = Treffer &middot; gelbe Linien = Taktanfang</div>
+  <div class="hint" style="margin-top:2px"><kbd>Leertaste</kbd> Play &middot; <kbd>&larr;</kbd><kbd>&rarr;</kbd> Beat &middot; <kbd>Shift</kbd> + Pfeil Takt &middot; <kbd>Pos1</kbd> Anfang</div>
   <div class="tlwrap" id="tlw"><canvas id="tlc"></canvas><div id="ph"></div></div>
   <div class="tools">
    <button id="tPlay">Play</button><button id="tBack">&minus; Takt</button><button id="tFwd">+ Takt</button>
+   <div><label>Raster</label><select id="dens"><option value="bar">Takt</option><option value="beat" selected>Beat</option><option value="half">Halber Beat</option></select></div>
+   <div><label><input type="checkbox" id="mag" checked style="width:auto"> Magnet</label></div>
    <div class="scan" id="scan"><button data-m="vis" class="on">Visuell</button><button data-m="thermal">Thermal</button><button data-m="audio">Audio</button></div>
   </div>
   <div class="hint" style="margin-top:6px">Scan-Modus nur in der Vorschau &middot; Export bleibt unverändert</div>
@@ -161,6 +170,7 @@ main{grid-template-columns:minmax(260px,320px) minmax(0,1fr) minmax(260px,320px)
  <section class="card" id="res" style="display:none">
   <h2>// 05 Ergebnis</h2>
   <div id="resmedia"></div>
+  <button id="bZip">Alle als ZIP laden</button>
  </section>
  </div>
  <aside class="side R">
@@ -170,6 +180,11 @@ main{grid-template-columns:minmax(260px,320px) minmax(0,1fr) minmax(260px,320px)
    <div><label>BPM</label><input id="bpm" type="number" min="30" max="300" step="0.01" value="120"></div>
    <div><label>Beats pro Loop</label><input id="bpl" type="number" min="1" max="32" placeholder="auto"></div>
   </div>
+  <div class="tools2">
+   <button id="bTap" title="im Takt der Musik klicken">Tap</button><button id="bHalf" title="BPM halbieren">&frac12;&times;</button><button id="bDbl" title="BPM verdoppeln">2&times;</button>
+   <button id="bOffM" title="Beat-Raster 10 ms nach vorn">&minus;10 ms</button><button id="bOffP" title="Beat-Raster 10 ms nach hinten">+10 ms</button>
+  </div>
+  <div class="hint" style="margin-top:6px">Versatz: <span id="offv">+0 ms</span> &middot; Tap = im Takt klicken</div>
   <div class="row">
    <div><label>Länge in Beats (mit Lied: Liedlänge)</label><input id="beats" type="number" min="1" max="2000" value="16"></div>
    <div><label>Anker-Frame (leer = stärkster Treffer)</label><input id="anchor" type="number" min="0" placeholder="auto"></div>
@@ -177,6 +192,14 @@ main{grid-template-columns:minmax(260px,320px) minmax(0,1fr) minmax(260px,320px)
   <div class="row">
    <div><label>Format</label><select id="fmt"><option value="mp4">MP4</option><option value="gif">GIF</option></select></div>
    <div><label>Max. Breite</label><select id="width"><option>320</option><option selected>640</option><option>1080</option></select></div>
+  </div>
+  <div class="row">
+   <div><label>Seitenverhältnis</label><select id="aspect"><option value="orig">Original</option><option>16:9</option><option>9:16</option><option>1:1</option><option>4:5</option></select></div>
+   <div><label>Anpassung</label><select id="fit"><option value="cover">Zuschneiden</option><option value="contain">Mit Balken</option></select></div>
+  </div>
+  <div class="row">
+   <div><label>Ein-/Ausblenden (s)</label><input id="fade" type="number" min="0" max="10" step="0.1" value="0"></div>
+   <div><label>Loop-Art</label><label style="margin:0;text-transform:none;letter-spacing:.02em;color:var(--text);font:13px var(--mono);padding-top:7px"><input type="checkbox" id="pp" style="width:auto"> Ping-Pong</label></div>
   </div>
   <label><input type="checkbox" id="snap" checked style="width:auto"> Mehrere Treffer einzeln auf Beats ziehen</label>
     <button id="bGo" class="go" disabled>RENDERN</button>
@@ -259,27 +282,48 @@ function showAna(ana){
   ana.hits.forEach(h=>{const px=h.frame/(m.length-1||1)*(c.width-8)+4;x.beginPath();x.moveTo(px,0);x.lineTo(px,c.height);x.stroke()});
 }
 
+/* ===== BPM-Werkzeuge: Tap-Tempo, halbe/doppelte BPM, Raster-Versatz ===== */
+let offAdj=0,taps=[];
+const showOff=()=>{$('offv').textContent=(offAdj>=0?'+':'')+Math.round(offAdj*1000)+' ms'};
+const setBpm=v=>{$('bpm').value=Math.round(Math.max(30,Math.min(300,v))*100)/100};
+$('bHalf').onclick=()=>setBpm($('bpm').value/2);
+$('bDbl').onclick=()=>setBpm($('bpm').value*2);
+$('bOffM').onclick=()=>{offAdj-=.01;showOff()};
+$('bOffP').onclick=()=>{offAdj+=.01;showOff()};
+$('bTap').onclick=()=>{
+  const n=performance.now();if(taps.length&&n-taps[taps.length-1]>2000)taps=[];
+  taps=[...taps,n].slice(-8);
+  if(taps.length>=2)setBpm(60000/((taps[taps.length-1]-taps[0])/(taps.length-1)));
+};
+const offsetNow=()=>Math.max(0,(song?song.downbeat_offset:0)+offAdj);
+
 let last=null;
 async function renderAll(){
   $('idle').style.display='none';$('res').style.display='';$('resmedia').innerHTML='';
   const fmt=$('fmt').value;
-  last={bpm:+$('bpm').value,bar:song?song.beats_per_bar:4,fmt,clips:[]};
+  last={bpm:+$('bpm').value,bar:song?song.beats_per_bar:4,fmt,clips:[],wave:null};
   for(let i=0;i<srcs.length;i++){
     const s=srcs[i];status(`Rendere ${i+1}/${srcs.length}...`);
-    const p={id:s.id,bpm:$('bpm').value,format:fmt,width:$('width').value,snap:$('snap').checked?'1':'0'};
+    const p={id:s.id,bpm:$('bpm').value,format:fmt,width:$('width').value,snap:$('snap').checked?'1':'0',aspect:$('aspect').value,fit:$('fit').value,pp:$('pp').checked?'1':'0',fade:$('fade').value||0};
     if($('bpl').value)p.bpl=$('bpl').value;else if(song)p.bar=song.beats_per_bar;
     if($('anchor').value!=='')p.anchor=$('anchor').value;
-    if(audId&&fmt==='mp4'){p.audio=audId;p.offset=song?song.downbeat_offset:0}
+    if(audId&&fmt==='mp4'){p.audio=audId;p.offset=offsetNow()}
     else p.beats=$('beats').value;
     const r=await post(api('/api/render',p));
-    last.clips.push({name:s.file.name,bpl:r.beats_per_loop,hit_beats:r.hit_beats,dur:r.duration});
+    last.clips.push({name:s.file.name,bpl:r.beats_per_loop,hit_beats:r.hit_beats,dur:r.duration,fid:r.url.split('/').pop()});
     const u=r.url+(tok?'?token='+encodeURIComponent(tok):'');
     // nur das erste Video behaelt den Ton, sonst laeuft das Lied mehrfach ueberlagert
     const media=fmt==='gif'?`<img class="out" src="${u}">`:`<video src="${u}" controls loop playsinline preload="auto"${i?' muted':''}></video>`;
     $('resmedia').insertAdjacentHTML('beforeend',`<div class="clipc"><div class="hint">${s.file.name} &middot; ${r.beats_per_loop} Beat(s)/Loop &middot; ${r.duration}s &middot; ${r.size[0]}x${r.size[1]} &middot; <a href="${u+(tok?'&':'?')}dl=1">Download</a></div><div class="bd">${media}<div class="hud">T+00:00.00</div><div class="tag">BD</div></div></div>`);
   }
   $('tl').style.display='';drawTimeline();
+  $('bZip').style.display='inline-block';
+  if(audId&&fmt==='mp4'){  // Wellenform des Liedes ab Schlag 1 fuer die Timeline
+    try{last.wave=(await post(api('/api/wave',{id:audId,n:1200,start:offsetNow(),dur:tlDur()}))).peaks;drawTimeline()}catch(_){}
+  }
 }
+$('bZip').onclick=()=>{if(!last)return;
+  location.href=api('/api/zip',{ids:last.clips.map(c=>c.fid).join(','),names:last.clips.map(c=>c.name).join(',')})};
 
 /* ===== BD-Timeline ===== */
 const vids=()=>[...document.querySelectorAll('#resmedia video')];
@@ -296,12 +340,17 @@ function drawTimeline(){
   x.font='11px "Share Tech Mono",monospace';x.textBaseline='middle';
   const label=(t,X,Y)=>{const w=x.measureText(t).width+8;x.fillStyle=pn;x.globalAlpha=.85;x.fillRect(X,Y-8,w,16);x.globalAlpha=1;x.fillStyle=dim;x.fillText(t,X+4,Y)};
   // Reihe 0: Lied (Takte als Bloecke)
+  const dens=$('dens').value;
   const nBars=Math.ceil(dur/(spb*last.bar));
   for(let k=0;k<nBars;k++){x.fillStyle=cy;x.globalAlpha=k%2?.05:.12;x.fillRect(px(k*last.bar*spb),top,px(last.bar*spb),rowH-4);x.globalAlpha=1}
+  // Wellenform des Liedes (Reihe 0)
+  if(last.wave){const n=last.wave.length,mid=top+(rowH-4)/2;x.fillStyle=cy;x.globalAlpha=.55;
+    last.wave.forEach((v,i)=>{const hh=Math.max(1,v*(rowH-6)/2);x.fillRect(i/n*W,mid-hh,Math.max(1,W/n),hh*2)});x.globalAlpha=1}
   // Lineal: Beats und Taktanfaenge
   const nb=Math.floor(dur/spb);
   for(let b=0;b<=nb;b++){const X=px(b*spb),down=b%last.bar===0;
-    if(down||px(spb)>=6){x.strokeStyle=down?ac:ln;x.globalAlpha=down?.9:.7;x.beginPath();x.moveTo(X,down?4:16);x.lineTo(X,H);x.stroke();x.globalAlpha=1}
+    if(dens==='half'&&px(spb)>=14){const HX=px((b+.5)*spb);x.strokeStyle=ln;x.globalAlpha=.45;x.beginPath();x.moveTo(HX,20);x.lineTo(HX,H);x.stroke();x.globalAlpha=1}
+    if(down||(dens!=='bar'&&px(spb)>=6)){x.strokeStyle=down?ac:ln;x.globalAlpha=down?.9:.7;x.beginPath();x.moveTo(X,down?4:16);x.lineTo(X,H);x.stroke();x.globalAlpha=1}
     if(down&&px(spb*last.bar)>=30){x.fillStyle=ac;x.fillText(String(b/last.bar+1),X+3,10)}}
   label('LIED '+last.bpm+' BPM '+last.bar+'/4',4,top+(rowH-4)/2);
   // Clip-Reihen: Loop-Bloecke + Treffer-Marker
@@ -321,7 +370,11 @@ new ResizeObserver(()=>drawTimeline()).observe($('tlw'));  // zeichnet bei erste
 function seek(t){vids().forEach(v=>{try{v.currentTime=Math.max(0,Math.min(t,(v.duration||t)-0.01))}catch(_){}})}
 const curT=()=>{const v=vids()[0];return v?v.currentTime:0};
 let drag=false;
-const tlSeek=e=>{const r=$('tlw').getBoundingClientRect();seek(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*tlDur())};
+const gridStep=()=>{const spb=60/last.bpm,d=$('dens').value;return d==='bar'?spb*last.bar:d==='half'?spb/2:spb};
+const tlSeek=e=>{const r=$('tlw').getBoundingClientRect();let t=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*tlDur();
+  if($('mag').checked&&last){const st=gridStep();t=Math.round(t/st)*st}  // Magnet: auf das Raster einrasten
+  seek(t)};
+$('dens').onchange=drawTimeline;
 $('tlw').addEventListener('pointerdown',e=>{drag=true;$('tlw').setPointerCapture(e.pointerId);vids().forEach(v=>v.pause());$('tPlay').textContent='Play';tlSeek(e)});
 $('tlw').addEventListener('pointermove',e=>{if(drag)tlSeek(e)});
 ['pointerup','pointercancel'].forEach(ev=>$('tlw').addEventListener(ev,()=>{drag=false}));
@@ -335,6 +388,15 @@ $('scan').onclick=e=>{const m=e.target.dataset&&e.target.dataset.m;if(!m)return;
   [...$('scan').children].forEach(b=>b.classList.toggle('on',b===e.target));
   $('resmedia').className=m==='vis'?'':'scan-'+m;$('res').className='card wide'+(m==='vis'?'':'');
   document.body.dataset.scan=m};
+document.addEventListener('keydown',e=>{
+  const tag=e.target.tagName;
+  if(!last||/^(INPUT|SELECT|TEXTAREA)$/.test(tag)||(tag==='BUTTON'&&e.key===' '))return;  // Eingabefelder/Knoepfe behalten ihre Leertaste
+  const spb=60/last.bpm,step=e.shiftKey?spb*last.bar:spb;
+  if(e.key===' '){e.preventDefault();$('tPlay').click()}
+  else if(e.key==='ArrowLeft'){e.preventDefault();seek(curT()-step)}
+  else if(e.key==='ArrowRight'){e.preventDefault();seek(curT()+step)}
+  else if(e.key==='Home'){e.preventDefault();seek(0)}
+});
 (function loop(){
   if(last){
     const t=curT();$('ph').style.left=Math.min(100,t/tlDur()*100)+'%';

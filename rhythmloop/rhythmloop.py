@@ -9,11 +9,14 @@ Ablauf:
      werden einzeln exakt auf ihre Beats gezogen (piecewise Zeitverzerrung).
   3. bpm:     (optional) schaetzt BPM und Beat-Versatz einer Audiodatei.
 
-Abhaengigkeiten: Python 3.8+, numpy, ffmpeg/ffprobe im PATH.
+Abhaengigkeiten: Python 3.8+, numpy, ffmpeg im PATH (oder RHYTHMLOOP_FFMPEG).
 """
 import argparse
 import json
 import math
+import os
+import re
+import shutil
 import subprocess
 import sys
 
@@ -25,11 +28,19 @@ ANALYSIS_MAX_FRAMES = 1500  # laengere Clips werden fuer die Analyse gekappt
 
 # --------------------------------------------------------------------------- ffmpeg
 
+def _ffmpeg():
+    """ffmpeg aus RHYTHMLOOP_FFMPEG (gebuendelt in der .exe), sonst aus dem PATH."""
+    p = os.environ.get("RHYTHMLOOP_FFMPEG")
+    return p if p and os.path.exists(p) else (shutil.which("ffmpeg") or "ffmpeg")
+
+
 def _run(cmd, **kw):
+    if cmd[0] == "ffmpeg":
+        cmd = [_ffmpeg()] + list(cmd[1:])
     try:
         return subprocess.run(cmd, check=True, capture_output=True, **kw)
     except FileNotFoundError:
-        raise SystemExit("ffmpeg/ffprobe nicht gefunden - bitte installieren.")
+        raise SystemExit("ffmpeg nicht gefunden - bitte installieren.")
     except subprocess.CalledProcessError as e:
         raise SystemExit("%s fehlgeschlagen:\n%s" % (cmd[0], e.stderr.decode("utf-8", "replace")[-800:]))
 
@@ -42,29 +53,54 @@ def _rate(s):
         return 0.0
 
 
+def _ffmpeg_info(path):
+    """stderr von `ffmpeg -i` (gibt Exit-Code 1, weil keine Ausgabe angegeben ist - gewollt)."""
+    try:
+        r = subprocess.run([_ffmpeg(), "-hide_banner", "-i", path], capture_output=True)
+    except FileNotFoundError:
+        raise SystemExit("ffmpeg nicht gefunden - bitte installieren.")
+    return r.stderr.decode("utf-8", "replace")
+
+
+def _duration(info):
+    m = re.search(r"Duration:\s*(\d+):(\d+):([\d.]+)", info)
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
+
+
 def probe(path):
-    """Breite, Hoehe, FPS (auf 1..60 begrenzt), Dauer."""
-    out = _run(["ffprobe", "-v", "error", "-select_streams", "v:0",
-                "-show_entries", "stream=width,height,avg_frame_rate,r_frame_rate:format=duration",
-                "-of", "json", path]).stdout
-    j = json.loads(out)
-    if not j.get("streams"):
+    """Breite, Hoehe (wie angezeigt, also nach Drehung), FPS (auf 1..60 begrenzt), Dauer."""
+    info = _ffmpeg_info(path)
+    m = re.search(r"Video:[^\n]*?,\s*(\d{2,5})x(\d{2,5})", info)
+    if not m:
         raise SystemExit("Keine Videospur in %s" % path)
-    s = j["streams"][0]
-    fps = _rate(s.get("avg_frame_rate")) or _rate(s.get("r_frame_rate")) or 25.0
-    fps = min(max(fps, 1.0), 60.0)
-    dur = float(j.get("format", {}).get("duration") or 0)
-    return {"width": int(s["width"]), "height": int(s["height"]), "fps": fps, "duration": dur}
+    w, h = int(m.group(1)), int(m.group(2))
+    rot = re.search(r"rotation of (-?[\d.]+) degrees", info) or re.search(r"rotate\s*:\s*(-?\d+)", info)
+    if rot and int(round(abs(float(rot.group(1))))) % 180 == 90:  # ffmpeg dreht beim Dekodieren selbst
+        w, h = h, w
+    fm = re.search(r"([\d.]+) fps", info) or re.search(r"([\d.]+) tbr", info)
+    fps = min(max(float(fm.group(1)) if fm else 25.0, 1.0), 60.0)
+    return {"width": w, "height": h, "fps": fps, "duration": _duration(info)}
 
 
 def audio_duration(path):
-    out = _run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                "-of", "default=nw=1:nk=1", path]).stdout
-    return float(out.decode().strip() or 0)
+    return _duration(_ffmpeg_info(path))
 
 
-def read_frames(path, fps, w, h, gray=False, max_frames=None):
-    vf = "fps=%s,scale=%d:%d:flags=area" % (fps, w, h)
+def waveform(path, n=800, start=0.0, dur=None):
+    """n Spitzenwerte (0..1) des Audios ab `start` Sekunden, fuer die Timeline."""
+    cmd = ["ffmpeg", "-v", "error", "-ss", "%.3f" % max(0.0, start)]
+    if dur:
+        cmd += ["-t", "%.3f" % dur]
+    raw = _run(cmd + ["-i", path, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", "-"]).stdout
+    x = np.abs(np.frombuffer(raw, np.int16).astype(np.float32))
+    if len(x) < n:
+        return [0.0] * n
+    peaks = np.array([c.max() for c in np.array_split(x, n)])
+    return [round(float(v), 3) for v in peaks / (peaks.max() or 1.0)]
+
+
+def read_frames(path, fps, w, h, gray=False, max_frames=None, vf_scale=None):
+    vf = "fps=%s," % fps + (vf_scale or "scale=%d:%d:flags=area" % (w, h))
     cmd = ["ffmpeg", "-v", "error", "-i", path, "-an", "-vf", vf]
     if max_frames:
         cmd += ["-frames:v", str(int(max_frames))]
@@ -248,22 +284,47 @@ def build_warp(L, hits, beats_per_loop, anchor=None, snap=True):
     return a, xs, ys
 
 
+ASPECTS = {"orig": None, "16:9": (16, 9), "9:16": (9, 16), "1:1": (1, 1), "4:5": (4, 5)}
+
+
+def _target(src_w, src_h, max_width, aspect="orig", fit="cover"):
+    """Ausgabegroesse + ffmpeg-Skalierungsfilter. cover = mittig zuschneiden, contain = mit schwarzen Balken einpassen."""
+    if aspect not in ASPECTS:
+        raise SystemExit("Unbekanntes Seitenverhaeltnis: %s" % aspect)
+    if ASPECTS[aspect] is None:
+        w = min(src_w, max_width)
+        w -= w % 2
+        h = int(round(src_h * w / src_w))
+        return w, h - h % 2, "scale=%d:%d:flags=area" % (w, h - h % 2)
+    a, b = ASPECTS[aspect]
+    w = max_width - max_width % 2
+    h = int(round(w * b / a))
+    h -= h % 2
+    if fit == "contain":
+        vf = ("scale=%d:%d:force_original_aspect_ratio=decrease,pad=%d:%d:(ow-iw)/2:(oh-ih)/2:black" % (w, h, w, h))
+    else:
+        vf = "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d" % (w, h, w, h)
+    return w, h, vf
+
+
 def render(path, out, bpm, beats_per_loop=None, total_beats=None, anchor=None, fps=None,
-           max_width=640, audio=None, audio_offset=0.0, snap=True, analysis=None):
+           max_width=640, audio=None, audio_offset=0.0, snap=True, analysis=None,
+           aspect="orig", fit="cover", pingpong=False, fade=0.0):
     ana = analysis or analyze(path)
     L, s = ana["loop"]["length"], ana["loop"]["start"]
     bpl = beats_per_loop or ana["suggested_beats_per_loop"]
     is_gif = out.lower().endswith(".gif")
     if fps is None:
         fps = 25 if is_gif else 30
-    w = min(ana["width"], max_width)
-    w -= w % 2
-    h = int(round(ana["height"] * w / ana["width"]))
-    h -= h % 2
-    frames = read_frames(path, ana["fps"], w, h, max_frames=s + L)[s:s + L]
+    w, h, vf = _target(ana["width"], ana["height"], max_width, aspect, fit)
+    frames = read_frames(path, ana["fps"], w, h, max_frames=s + L, vf_scale=vf)[s:s + L]
     L = len(frames)
     a, xs, ys = build_warp(L, ana["hits"], bpl, anchor, snap)
     frames = np.roll(frames, -a, axis=0)
+    if pingpong and L >= 3:  # vor und zurueck (Boomerang): ein Zyklus = beats_per_loop Beats
+        frames = np.concatenate([frames, frames[-2:0:-1]])
+        L = len(frames)
+        xs, ys = [0.0, 1.0], [0.0, float(L)]
     blobs = [f.tobytes() for f in frames]
 
     if total_beats is None:
@@ -275,11 +336,14 @@ def render(path, out, bpm, beats_per_loop=None, total_beats=None, anchor=None, f
         total_beats = int(math.ceil(total_beats / bpl) * bpl)
     n_out = int(round(total_beats * 60.0 / bpm * fps))
 
-    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+    cmd = [_ffmpeg(), "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
            "-s", "%dx%d" % (w, h), "-r", str(fps), "-i", "-"]
+    dur = n_out / fps
     if audio and not is_gif:
         cmd += ["-ss", "%.3f" % audio_offset, "-i", audio, "-map", "0:v", "-map", "1:a",
-                "-c:a", "aac", "-b:a", "192k", "-shortest"]
+                "-c:a", "aac", "-b:a", "192k", "-t", "%.3f" % dur]
+        if fade:
+            cmd += ["-af", "afade=t=in:st=0:d=%.3f,afade=t=out:st=%.3f:d=%.3f" % (fade, max(0.0, dur - fade), fade)]
     if is_gif:
         cmd += ["-vf", "split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse", "-loop", "0"]
     else:
@@ -290,7 +354,12 @@ def render(path, out, bpm, beats_per_loop=None, total_beats=None, anchor=None, f
         for k in range(n_out):
             phase = ((k / fps) * bpm / 60.0 / bpl) % 1.0
             src = min(int(np.interp(phase, xs, ys)), L - 1)
-            p.stdin.write(blobs[src])
+            blob = blobs[src]
+            if fade:  # Ein-/Ausblenden nur an den Raendern rechnen
+                f = min(1.0, (k / fps) / fade, (dur - k / fps) / fade)
+                if f < 1.0:
+                    blob = (np.frombuffer(blob, np.uint8) * max(f, 0.0)).astype(np.uint8).tobytes()
+            p.stdin.write(blob)
         p.stdin.close()
         err = p.stderr.read().decode("utf-8", "replace")
         code = p.wait()
@@ -304,7 +373,7 @@ def render(path, out, bpm, beats_per_loop=None, total_beats=None, anchor=None, f
     snapped = len(xs) > 2  # jeder Treffer liegt auf einem eigenen Beat
     return {"out": out, "bpm": bpm, "beats_per_loop": bpl, "total_beats": total_beats,
             "hit_beats": list(range(bpl)) if snapped else [0],
-            "frames": n_out, "fps": fps, "duration": round(n_out / fps, 3), "size": [w, h]}
+            "aspect": aspect, "pingpong": bool(pingpong), "fade": fade, "frames": n_out, "fps": fps, "duration": round(n_out / fps, 3), "size": [w, h]}
 
 
 def fit_bpl(bpl, bar):
@@ -314,7 +383,7 @@ def fit_bpl(bpl, bar):
     return min(cands, key=lambda c: (abs(c - bpl), -c))
 
 
-def auto(audio, inputs, outdir, fmt="mp4", max_width=640, fps=None):
+def auto(audio, inputs, outdir, fmt="mp4", max_width=640, fps=None, **opts):
     """Lied analysieren und jeden Clip passend zu BPM, Takt und Songlaenge rendern."""
     import os
     est = estimate_bpm(audio)
@@ -326,7 +395,7 @@ def auto(audio, inputs, outdir, fmt="mp4", max_width=640, fps=None):
         name = "%02d_%s.%s" % (i + 1, os.path.splitext(os.path.basename(path))[0], fmt)
         r = render(path, os.path.join(outdir, name), est["bpm"], beats_per_loop=bpl,
                    fps=fps, max_width=max_width, audio=audio if fmt == "mp4" else None,
-                   audio_offset=est["downbeat_offset"], analysis=ana)
+                   audio_offset=est["downbeat_offset"], analysis=ana, **opts)
         r["loop"] = ana["loop"]
         results.append(r)
     return {"song": est, "clips": results}
@@ -346,6 +415,13 @@ def _print_analysis(a):
     print("Empfehlung:   --beats-per-loop %d" % a["suggested_beats_per_loop"])
 
 
+def _style_args(p):
+    p.add_argument("--aspect", choices=list(ASPECTS), default="orig", help="Seitenverhaeltnis (9:16 = Reels/TikTok)")
+    p.add_argument("--fit", choices=["cover", "contain"], default="cover", help="cover = zuschneiden, contain = Balken")
+    p.add_argument("--pingpong", action="store_true", help="vor und zurueck (Boomerang)")
+    p.add_argument("--fade", type=float, default=0.0, help="Ein-/Ausblenden in Sekunden (Bild und Ton)")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -363,6 +439,7 @@ def main(argv=None):
     p.add_argument("-o", "--outdir", required=True)
     p.add_argument("--format", choices=["mp4", "gif"], default="mp4")
     p.add_argument("--max-width", type=int, default=640)
+    _style_args(p)
 
     p = sub.add_parser("render", help="Rhythmus-Video/GIF erzeugen")
     p.add_argument("input")
@@ -375,6 +452,7 @@ def main(argv=None):
     p.add_argument("--fps", type=float)
     p.add_argument("--max-width", type=int, default=640)
     p.add_argument("--audio", help="Audio untermischen (nur mp4)")
+    _style_args(p)
     p.add_argument("--audio-offset", type=float, help="Sekunden bis zum ersten Beat im Audio (Standard: bei --bpm auto geschaetzt, sonst 0)")
 
     a = ap.parse_args(argv)
@@ -385,7 +463,8 @@ def main(argv=None):
         else:
             _print_analysis(r)
     elif a.cmd == "auto":
-        print(json.dumps(auto(a.audio, a.inputs, a.outdir, a.format, a.max_width), indent=2))
+        print(json.dumps(auto(a.audio, a.inputs, a.outdir, a.format, a.max_width, aspect=a.aspect,
+                              fit=a.fit, pingpong=a.pingpong, fade=a.fade), indent=2))
     elif a.cmd == "bpm":
         print(json.dumps(estimate_bpm(a.audio)))
     else:
@@ -399,7 +478,8 @@ def main(argv=None):
         else:
             bpm = float(a.bpm)
         res = render(a.input, a.out, bpm, a.beats_per_loop, a.beats, a.anchor, a.fps,
-                     a.max_width, a.audio, off or 0.0, not a.no_snap)
+                     a.max_width, a.audio, off or 0.0, not a.no_snap,
+                     aspect=a.aspect, fit=a.fit, pingpong=a.pingpong, fade=a.fade)
         print(json.dumps(res))
 
 

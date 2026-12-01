@@ -23,6 +23,17 @@ def ball_frames(period, repeats, bounces=1, size=64):
     return frames
 
 
+def slide_frames(n=24, size=64):
+    """Ball wandert nur von links nach rechts (zeitlich NICHT spiegelsymmetrisch)."""
+    out = []
+    for i in range(n):
+        im = Image.new("RGB", (size, size), (10, 10, 30))
+        x = 2 + int(i * (size - 20) / (n - 1))
+        ImageDraw.Draw(im).ellipse([x, 24, x + 16, 40], fill=(255, 200, 0))
+        out.append(im)
+    return out
+
+
 def save_gif(frames, path, ms=40):
     frames[0].save(path, save_all=True, append_images=frames[1:], duration=ms, loop=0)
 
@@ -54,10 +65,7 @@ class T(unittest.TestCase):
         r = rl.render(self.p("c.gif"), self.p("c.mp4"), bpm=120, total_beats=8, fps=30)
         self.assertEqual(r["hit_beats"], [0, 1])  # 2 Treffer -> Beats 0 und 1
         self.assertEqual(r["frames"], 120)  # 8 Beats @120 BPM = 4 s @30 fps
-        out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
-                              "-of", "default=nw=1:nk=1", self.p("c.mp4")],
-                             capture_output=True, text=True).stdout
-        self.assertAlmostEqual(float(out), 4.0, delta=0.1)
+        self.assertAlmostEqual(rl.probe(self.p("c.mp4"))["duration"], 4.0, delta=0.1)
         # Treffer (max. Bewegung) muss jeweils nahe einem Beat (alle 15 Frames) liegen
         fr = rl.read_frames(self.p("c.mp4"), 30, 32, 32, gray=True).reshape(120, -1).astype(np.float32)
         m = np.abs(np.diff(fr, axis=0)).mean(1)
@@ -81,7 +89,7 @@ class T(unittest.TestCase):
         for k in range(int(0.25 * sr), len(x) - 2000, step):
             x[k:k + 1500] += (np.random.RandomState(k).randn(1500) * np.exp(-np.arange(1500) / 300)).astype(np.float32)
         path = self.p("click.wav")
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1",
+        subprocess.run([rl._ffmpeg(), "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1",
                         "-i", "-", path], input=x.tobytes(), check=True)
         e = rl.estimate_bpm(path)
         self.assertAlmostEqual(e["bpm"], bpm, delta=1.0)
@@ -96,7 +104,7 @@ class T(unittest.TestCase):
             amp = 1.0 if n % bar == down_beat else 0.35
             x[k:k + 1500] += amp * (np.random.RandomState(k).randn(1500) * np.exp(-np.arange(1500) / 300)).astype(np.float32)
         path = self.p(name)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1",
+        subprocess.run([rl._ffmpeg(), "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1",
                         "-i", "-", path], input=x.tobytes(), check=True)
         return path
 
@@ -124,6 +132,55 @@ class T(unittest.TestCase):
         for c in r["clips"]:
             self.assertTrue(os.path.getsize(c["out"]) > 1000)
             self.assertAlmostEqual(c["duration"], 40 - r["song"]["downbeat_offset"], delta=1.0)
+
+    def test_rotated_video_dimensions(self):
+        src, rot = self.p("land.mp4"), self.p("rot.mp4")
+        subprocess.run([rl._ffmpeg(), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=96x48:rate=25:duration=1",
+                        "-pix_fmt", "yuv420p", src], check=True)
+        subprocess.run([rl._ffmpeg(), "-v", "error", "-y", "-display_rotation", "90", "-i", src, "-c", "copy", rot], check=True)
+        self.assertEqual((rl.probe(src)["width"], rl.probe(src)["height"]), (96, 48))
+        pr = rl.probe(rot)  # Handy-Hochkantvideo: angezeigte Groesse ist vertauscht
+        self.assertEqual((pr["width"], pr["height"]), (48, 96))
+        fr = rl.read_frames(rot, 25, 48, 96)
+        self.assertEqual(fr.shape[1:3], (96, 48))
+
+    def test_aspect_presets(self):
+        save_gif(ball_frames(20, 3), self.p("e.gif"))
+        for asp, fit, want in [("9:16", "cover", (360, 640)), ("1:1", "contain", (320, 320)), ("16:9", "cover", (640, 360))]:
+            w = want[0]
+            r = rl.render(self.p("e.gif"), self.p("e_%s_%s.mp4" % (asp.replace(":", "x"), fit)), 120,
+                          total_beats=2, max_width=w, aspect=asp, fit=fit)
+            self.assertEqual(tuple(r["size"]), want, asp)
+            self.assertEqual(rl.probe(r["out"])["width"], want[0])
+            self.assertEqual(rl.probe(r["out"])["height"], want[1])
+
+    def test_pingpong_and_fade(self):
+        save_gif(slide_frames(), self.p("f.gif"))
+        r = rl.render(self.p("f.gif"), self.p("f.mp4"), 120, beats_per_loop=2, total_beats=8, fps=30,
+                      pingpong=True, fade=0.5, snap=False)
+        self.assertEqual(r["hit_beats"], [0])
+        fr = rl.read_frames(self.p("f.mp4"), 30, 32, 32, gray=True).reshape(r["frames"], -1).astype(float)
+        mid = fr[len(fr) // 2].mean()
+        self.assertLess(fr[0].mean(), mid * 0.3)    # erstes Bild ausgeblendet
+        self.assertLess(fr[-1].mean(), mid * 0.3)   # letztes Bild ausgeblendet
+        # Ping-Pong: ein Zyklus = 2 Beats = 30 Frames, Bildfolge ist spiegelsymmetrisch (Zyklus 2: Frames 30..59)
+        # 38 Ping-Pong-Frames auf 30 Ausgabeframes -> Spiegelpaare treffen auf Nachbarframes (+-1 Toleranz)
+        def diff(d):
+            return np.mean([np.abs(fr[30 + j] - fr[60 - j + d]).mean() for j in range(2, 13)])
+        sym = min(diff(-1), diff(0), diff(1))
+        shifted = min(diff(5), diff(6), diff(7))   # Gegenprobe: deutlich verschoben
+        self.assertLess(sym, shifted * 0.5)
+        # Gegenprobe: ohne Ping-Pong ist die Folge nicht spiegelsymmetrisch
+        r2 = rl.render(self.p("f.gif"), self.p("f2.mp4"), 120, beats_per_loop=2, total_beats=8, fps=30, snap=False)
+        fr2 = rl.read_frames(self.p("f2.mp4"), 30, 32, 32, gray=True).reshape(r2["frames"], -1).astype(float)
+        sym2 = min(np.mean([np.abs(fr2[30 + j] - fr2[60 - j + d]).mean() for j in range(2, 13)]) for d in (-1, 0, 1))
+        self.assertGreater(sym2, sym * 3)
+
+    def test_waveform(self):
+        w = rl.waveform(self.p("click.wav"), n=200, start=0.0, dur=10)
+        self.assertEqual(len(w), 200)
+        self.assertAlmostEqual(max(w), 1.0, places=2)
+        self.assertTrue(sum(1 for v in w if v > 0.3) >= 10)  # Klicks sichtbar
 
 
 if __name__ == "__main__":
