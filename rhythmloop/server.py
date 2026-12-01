@@ -8,6 +8,7 @@ import argparse
 import json
 import os
 import re
+import sys
 import tempfile
 import threading
 import uuid
@@ -153,7 +154,8 @@ class H(BaseHTTPRequestHandler):
                 return self._json(res)
             return self._json({"error": "nicht gefunden"}, 404)
         except SystemExit as e:  # rhythmloop meldet Fehler per SystemExit
-            return self._json({"error": str(e)}, 500)
+            sys.stderr.write("Fehler bei %s:\n%s\n" % (u.path, e))  # Details nur ins Server-Log
+            return self._json({"error": "Datei nicht lesbar oder kein gültiges Format (%s)" % str(e).split("\n")[0].rstrip(":")}, 422)
         except (ValueError, KeyError) as e:
             return self._json({"error": "Ungueltige Parameter: %s" % e}, 400)
 

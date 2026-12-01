@@ -32,6 +32,10 @@ python3 server.py --host 127.0.0.1 --port 8080
 Für den Betrieb in der Cloud: `docker build -t rhythmloop . && docker run -p 8080:8080 -e RHYTHMLOOP_TOKEN=geheim rhythmloop`
 und die Seite mit `?token=geheim` öffnen. **Ohne Token kann jeder, der die URL kennt, Dateien hochladen und rendern.**
 
+## Design
+
+Die Web-UI nutzt das Designsystem „DEUKRO Cyber“ (Farb-Tokens, Orbitron/Rajdhani/Share Tech Mono, abgeschnittene Ecken, Scanlines). Bei Fehlern wechselt die Seite in den Alarm-Modus (rot); „Weniger Effekte“ und `prefers-reduced-motion` schalten alle Animationen ab. Die Tokens stehen als CSS-Variablen am Anfang von `index.html`; ändert sich das Designsystem, dort nachziehen.
+
 ## Grenzen
 
 - „Treffer“ = stärkste Bewegung. Bei Inhalten, bei denen der Takt woanders liegt (z. B. Stillstand statt Schlag), den Anker per `--anchor`/Anker-Feld setzen.
