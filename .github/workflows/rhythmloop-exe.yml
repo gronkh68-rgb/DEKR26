@@ -5,6 +5,8 @@ name: RhythmLoop Windows-EXE
 # - Tag "rhythmloop-v*" (z. B. rhythmloop-v1.0.0): zusaetzlich ein GitHub-Release mit ZIP + SHA256
 on:
   push:
+    branches:
+      - "**"          # ohne "branches" laeuft ein Workflow mit "tags" NICHT bei Branch-Pushes
     paths:
       - "rhythmloop/**"
       - ".github/workflows/rhythmloop-exe.yml"
