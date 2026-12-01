@@ -52,6 +52,7 @@ class T(unittest.TestCase):
     def test_render_duration_and_hit_on_beat(self):
         save_gif(ball_frames(24, 1, bounces=2), self.p("c.gif"))
         r = rl.render(self.p("c.gif"), self.p("c.mp4"), bpm=120, total_beats=8, fps=30)
+        self.assertEqual(r["hit_beats"], [0, 1])  # 2 Treffer -> Beats 0 und 1
         self.assertEqual(r["frames"], 120)  # 8 Beats @120 BPM = 4 s @30 fps
         out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
                               "-of", "default=nw=1:nk=1", self.p("c.mp4")],

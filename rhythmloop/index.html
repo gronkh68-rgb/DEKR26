@@ -72,14 +72,59 @@ a{color:var(--cyan)}
 /* Weniger Effekte / prefers-reduced-motion */
 body.calm *,body.calm *::after{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
+
+/* ===== Braindance-Schicht ===== */
+.chip{display:inline-block;padding:3px 10px;border:1px solid var(--cyan);color:var(--cyan);font:700 11px var(--ui);letter-spacing:.12em;text-transform:uppercase}
+.rec{display:none;color:var(--red);font:700 11px var(--ui);letter-spacing:.14em}
+body.rec .rec{display:inline;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.15}}
+.hdr-l{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.wide{grid-column:1/-1}
+.tlwrap{position:relative;margin-top:8px;touch-action:none;cursor:ew-resize;background:var(--field);border:1px solid var(--line)}
+#tlc{display:block;width:100%}
+#ph{position:absolute;top:0;bottom:0;width:2px;background:var(--text);box-shadow:0 0 10px var(--cyan);pointer-events:none;left:0}
+#ph::before{content:"";position:absolute;top:0;left:-5px;border:6px solid transparent;border-top-color:var(--text);border-bottom:0}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.tools button{width:auto;margin-top:8px;padding:8px 14px}
+.scan{display:flex;gap:6px;margin-left:auto}
+.scan button{margin-top:8px;width:auto;padding:8px 12px}
+.scan button.on{background:var(--cyan);color:var(--on-accent);border-color:var(--cyan)}
+.bd{position:relative;margin-top:8px}
+.bd video,.bd img.out{margin-top:0;display:block}
+.bd::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:2;
+ background:repeating-linear-gradient(0deg,#0000 0 2px,#00000038 2px 3px)}
+.bd::after{content:"";position:absolute;inset:6px;pointer-events:none;z-index:3;
+ --c:var(--cyan);background:
+ linear-gradient(var(--c),var(--c)) 0 0/16px 2px,linear-gradient(var(--c),var(--c)) 0 0/2px 16px,
+ linear-gradient(var(--c),var(--c)) 100% 0/16px 2px,linear-gradient(var(--c),var(--c)) 100% 0/2px 16px,
+ linear-gradient(var(--c),var(--c)) 0 100%/16px 2px,linear-gradient(var(--c),var(--c)) 0 100%/2px 16px,
+ linear-gradient(var(--c),var(--c)) 100% 100%/16px 2px,linear-gradient(var(--c),var(--c)) 100% 100%/2px 16px;
+ background-repeat:no-repeat}
+.hud{position:absolute;left:12px;top:12px;z-index:4;padding:2px 8px;background:#05060bcc;color:var(--cyan);font:11px var(--mono);letter-spacing:.12em;text-transform:uppercase;pointer-events:none}
+.tag{position:absolute;right:12px;top:12px;z-index:4;padding:2px 8px;background:var(--accent);color:var(--on-accent);font:800 11px var(--ui);letter-spacing:.14em;pointer-events:none}
+.scan-thermal .bd video,.scan-thermal .bd img.out{filter:grayscale(1) sepia(1) hue-rotate(-35deg) saturate(7) contrast(1.15)}
+.scan-audio .bd video,.scan-audio .bd img.out{filter:grayscale(1) sepia(1) hue-rotate(150deg) saturate(6) brightness(.95)}
+
+/* ===== Layout: Werte links, Buehne (Video + Audio) mittig, Optionen rechts ===== */
+header,main{max-width:1500px}
+main{grid-template-columns:minmax(260px,320px) minmax(0,1fr) minmax(260px,320px);align-items:start}
+.side,.stage{display:grid;gap:16px;min-width:0}
+.stage{align-self:start}
+.idle{min-height:340px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+.idle .big{font:900 22px var(--display);letter-spacing:.14em;color:var(--cyan);text-shadow:0 0 14px #00f0ff59}
+#resmedia{display:flex;flex-wrap:wrap;gap:12px 16px;justify-content:center}
+.clipc{flex:1 1 280px;max-width:640px;min-width:0}
+.bd video,.bd img.out{max-height:58vh;object-fit:contain}
+@media (max-width:1050px){main{grid-template-columns:minmax(0,1fr)}.stage{order:-1}}
 </style>
 </head>
 <body class="dk-page" data-theme="cyber">
 <div id="alert">// PROBLEM OFFEN &mdash; <span id="alertmsg"></span></div>
-<header><div class="logo"><h1>RHYTHMLOOP</h1></div>
+<header><div class="hdr-l"><div class="logo"><h1>RHYTHMLOOP</h1></div><span class="chip">BD // Editor</span><span class="rec">&#9608; REC</span></div>
  <label class="calm-sw"><input type="checkbox" id="calm"> Weniger Effekte</label>
- <p class="sub">GIF/Video rein &middot; Loop &amp; Treffer erkennen &middot; auf den Beat legen</p></header>
+ <p class="sub">Braindance-Editor &middot; GIF/Video rein &middot; Loop &amp; Treffer erkennen &middot; auf den Beat legen</p></header>
 <main>
+ <aside class="side L">
  <section class="card">
   <h2>// 01 Quelle</h2>
   <div class="drop" id="dz">GIFs / Videos hier ablegen oder <b>klicken</b> (mehrere möglich)<input type="file" id="f" accept=".gif,.mp4,.mov,.webm,.mkv,.avi" multiple hidden></div>
@@ -91,14 +136,34 @@ body.calm *,body.calm *::after{animation:none!important;transition:none!importan
   <button id="bAna" disabled>NUR ANALYSIEREN</button>
   <div id="status"></div>
  </section>
-
  <section class="card g">
   <h2>// 02 Analyse</h2>
   <div class="kv" id="kv"><span>Status</span><span class="lo">noch keine Datei</span></div>
   <canvas id="cv" width="600" height="110"></canvas>
   <div class="hint">Kurve = Bewegung pro Frame im Loop &middot; gelbe Linien = erkannte Treffer</div>
  </section>
-
+ </aside>
+ <div class="stage">
+<section class="card g idle" id="idle">
+  <div class="big">BD-BÜHNE</div>
+  <div class="hint">Links: Lied und Clips einlegen &middot; Rechts: Optionen &middot; dann AUTO</div>
+ </section>
+ <section class="card g" id="tl" style="display:none">
+  <h2>// 04 BD-Timeline</h2>
+  <div class="hint">Klick oder ziehen = scrubben &middot; gelbe Marker = Treffer &middot; gelbe Linien = Taktanfang</div>
+  <div class="tlwrap" id="tlw"><canvas id="tlc"></canvas><div id="ph"></div></div>
+  <div class="tools">
+   <button id="tPlay">Play</button><button id="tBack">&minus; Takt</button><button id="tFwd">+ Takt</button>
+   <div class="scan" id="scan"><button data-m="vis" class="on">Visuell</button><button data-m="thermal">Thermal</button><button data-m="audio">Audio</button></div>
+  </div>
+  <div class="hint" style="margin-top:6px">Scan-Modus nur in der Vorschau &middot; Export bleibt unverändert</div>
+ </section>
+ <section class="card" id="res" style="display:none">
+  <h2>// 05 Ergebnis</h2>
+  <div id="resmedia"></div>
+ </section>
+ </div>
+ <aside class="side R">
  <section class="card">
   <h2>// 03 Rhythmus</h2>
   <div class="row">
@@ -116,11 +181,7 @@ body.calm *,body.calm *::after{animation:none!important;transition:none!importan
   <label><input type="checkbox" id="snap" checked style="width:auto"> Mehrere Treffer einzeln auf Beats ziehen</label>
     <button id="bGo" class="go" disabled>RENDERN</button>
  </section>
-
- <section class="card" id="res" style="display:none">
-  <h2>// 04 Ergebnis</h2>
-    <div id="resmedia"></div>
- </section>
+ </aside>
 </main>
 
 <script>
@@ -130,7 +191,7 @@ const api=(p,params)=>{const q=new URLSearchParams(params||{});if(tok)q.set('tok
 let srcs=[],audId=null,song=null,sel=0;   // srcs: {file,id,ana}
 
 const alarm=m=>{document.body.dataset.theme=m?'alarm':'cyber';$('alertmsg').textContent=m||''};
-const status=(t,c)=>{$('status').innerHTML=c?`<span class="${c}">${t}</span>`:t;alarm(c==='warn'?t:'')};
+const status=(t,c)=>{$('status').innerHTML=c?`<span class="${c}">${t}</span>`:t;alarm(c==='warn'?t:'');document.body.classList.toggle('rec',/\.\.\.$/.test(t))};
 const css=n=>getComputedStyle(document.body).getPropertyValue(n).trim();
 try{const k=localStorage.getItem('calm');if(k==='1')document.body.classList.add('calm');$('calm').checked=document.body.classList.contains('calm')}catch(e){}
 $('calm').onchange=e=>{document.body.classList.toggle('calm',e.target.checked);try{localStorage.setItem('calm',e.target.checked?'1':'0')}catch(_){}};
@@ -198,9 +259,11 @@ function showAna(ana){
   ana.hits.forEach(h=>{const px=h.frame/(m.length-1||1)*(c.width-8)+4;x.beginPath();x.moveTo(px,0);x.lineTo(px,c.height);x.stroke()});
 }
 
+let last=null;
 async function renderAll(){
-  $('res').style.display='';$('resmedia').innerHTML='';
+  $('idle').style.display='none';$('res').style.display='';$('resmedia').innerHTML='';
   const fmt=$('fmt').value;
+  last={bpm:+$('bpm').value,bar:song?song.beats_per_bar:4,fmt,clips:[]};
   for(let i=0;i<srcs.length;i++){
     const s=srcs[i];status(`Rendere ${i+1}/${srcs.length}...`);
     const p={id:s.id,bpm:$('bpm').value,format:fmt,width:$('width').value,snap:$('snap').checked?'1':'0'};
@@ -209,11 +272,79 @@ async function renderAll(){
     if(audId&&fmt==='mp4'){p.audio=audId;p.offset=song?song.downbeat_offset:0}
     else p.beats=$('beats').value;
     const r=await post(api('/api/render',p));
+    last.clips.push({name:s.file.name,bpl:r.beats_per_loop,hit_beats:r.hit_beats,dur:r.duration});
     const u=r.url+(tok?'?token='+encodeURIComponent(tok):'');
-    $('resmedia').insertAdjacentHTML('beforeend',`<div style="margin-top:12px"><div class="hint">${s.file.name} &middot; ${r.beats_per_loop} Beat(s)/Loop &middot; ${r.duration}s &middot; ${r.size[0]}x${r.size[1]} &middot; <a href="${u+(tok?'&':'?')}dl=1">Download</a></div>`+
-      (fmt==='gif'?`<img class="out" src="${u}">`:`<video src="${u}" controls loop playsinline></video>`)+'</div>');
+    // nur das erste Video behaelt den Ton, sonst laeuft das Lied mehrfach ueberlagert
+    const media=fmt==='gif'?`<img class="out" src="${u}">`:`<video src="${u}" controls loop playsinline preload="auto"${i?' muted':''}></video>`;
+    $('resmedia').insertAdjacentHTML('beforeend',`<div class="clipc"><div class="hint">${s.file.name} &middot; ${r.beats_per_loop} Beat(s)/Loop &middot; ${r.duration}s &middot; ${r.size[0]}x${r.size[1]} &middot; <a href="${u+(tok?'&':'?')}dl=1">Download</a></div><div class="bd">${media}<div class="hud">T+00:00.00</div><div class="tag">BD</div></div></div>`);
   }
+  $('tl').style.display='';drawTimeline();
 }
+
+/* ===== BD-Timeline ===== */
+const vids=()=>[...document.querySelectorAll('#resmedia video')];
+const tlDur=()=>last?Math.max(...last.clips.map(c=>c.dur)):1;
+const fmtT=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+(t%60).toFixed(2).padStart(5,'0');
+function drawTimeline(){
+  if(!last)return;
+  const cv=$('tlc');if(!cv.clientWidth)return;  // noch ohne Layout: der ResizeObserver zeichnet nach
+  const dpr=window.devicePixelRatio||1,W=cv.clientWidth,rowH=30,top=24,H=top+(last.clips.length+1)*rowH+4;
+  cv.style.height=H+'px';cv.width=W*dpr;cv.height=H*dpr;
+  const x=cv.getContext('2d');x.scale(dpr,dpr);
+  const dur=tlDur(),spb=60/last.bpm,px=s=>s/dur*W;
+  const cy=css('--cyan'),ac=css('--accent'),dim=css('--dim'),ln=css('--line-strong'),pn=css('--panel');
+  x.font='11px "Share Tech Mono",monospace';x.textBaseline='middle';
+  const label=(t,X,Y)=>{const w=x.measureText(t).width+8;x.fillStyle=pn;x.globalAlpha=.85;x.fillRect(X,Y-8,w,16);x.globalAlpha=1;x.fillStyle=dim;x.fillText(t,X+4,Y)};
+  // Reihe 0: Lied (Takte als Bloecke)
+  const nBars=Math.ceil(dur/(spb*last.bar));
+  for(let k=0;k<nBars;k++){x.fillStyle=cy;x.globalAlpha=k%2?.05:.12;x.fillRect(px(k*last.bar*spb),top,px(last.bar*spb),rowH-4);x.globalAlpha=1}
+  // Lineal: Beats und Taktanfaenge
+  const nb=Math.floor(dur/spb);
+  for(let b=0;b<=nb;b++){const X=px(b*spb),down=b%last.bar===0;
+    if(down||px(spb)>=6){x.strokeStyle=down?ac:ln;x.globalAlpha=down?.9:.7;x.beginPath();x.moveTo(X,down?4:16);x.lineTo(X,H);x.stroke();x.globalAlpha=1}
+    if(down&&px(spb*last.bar)>=30){x.fillStyle=ac;x.fillText(String(b/last.bar+1),X+3,10)}}
+  label('LIED '+last.bpm+' BPM '+last.bar+'/4',4,top+(rowH-4)/2);
+  // Clip-Reihen: Loop-Bloecke + Treffer-Marker
+  last.clips.forEach((c,i)=>{
+    const y=top+(i+1)*rowH,nLoops=Math.ceil(c.dur/(spb*c.bpl));
+    for(let k=0;k<nLoops;k++){
+      const X=px(k*c.bpl*spb),w=Math.min(px(c.bpl*spb),px(c.dur)-X);
+      x.fillStyle=cy;x.globalAlpha=.16;x.fillRect(X+1,y,w-2,rowH-4);x.globalAlpha=1;
+      x.strokeStyle=cy;x.strokeRect(X+1.5,y+.5,w-3,rowH-5);
+      c.hit_beats.forEach(hb=>{const mx=px((k*c.bpl+hb)*spb);if(mx>px(c.dur))return;
+        x.fillStyle=ac;x.shadowColor=ac;x.shadowBlur=8;x.fillRect(mx-3,y+(rowH-4)/2-3,6,6);x.shadowBlur=0});
+    }
+    label(c.name+' / '+c.bpl+' Beat(s)',4,y+(rowH-4)/2);
+  });
+}
+new ResizeObserver(()=>drawTimeline()).observe($('tlw'));  // zeichnet bei erstem Layout und bei jeder Groessenaenderung
+function seek(t){vids().forEach(v=>{try{v.currentTime=Math.max(0,Math.min(t,(v.duration||t)-0.01))}catch(_){}})}
+const curT=()=>{const v=vids()[0];return v?v.currentTime:0};
+let drag=false;
+const tlSeek=e=>{const r=$('tlw').getBoundingClientRect();seek(Math.max(0,Math.min(1,(e.clientX-r.left)/r.width))*tlDur())};
+$('tlw').addEventListener('pointerdown',e=>{drag=true;$('tlw').setPointerCapture(e.pointerId);vids().forEach(v=>v.pause());$('tPlay').textContent='Play';tlSeek(e)});
+$('tlw').addEventListener('pointermove',e=>{if(drag)tlSeek(e)});
+['pointerup','pointercancel'].forEach(ev=>$('tlw').addEventListener(ev,()=>{drag=false}));
+$('tPlay').onclick=()=>{const vs=vids();if(!vs.length)return;const play=vs[0].paused;
+  if(play){const t=curT();seek(t);vs.forEach(v=>v.play().catch(()=>{}))}else vs.forEach(v=>v.pause());
+  $('tPlay').textContent=play?'Pause':'Play'};
+const barSec=()=>last?last.bar*60/last.bpm:2;
+$('tBack').onclick=()=>seek(curT()-barSec());
+$('tFwd').onclick=()=>seek(curT()+barSec());
+$('scan').onclick=e=>{const m=e.target.dataset&&e.target.dataset.m;if(!m)return;
+  [...$('scan').children].forEach(b=>b.classList.toggle('on',b===e.target));
+  $('resmedia').className=m==='vis'?'':'scan-'+m;$('res').className='card wide'+(m==='vis'?'':'');
+  document.body.dataset.scan=m};
+(function loop(){
+  if(last){
+    const t=curT();$('ph').style.left=Math.min(100,t/tlDur()*100)+'%';
+    document.querySelectorAll('#resmedia .bd').forEach(b=>{const v=b.querySelector('video');if(!v)return;
+      const bi=Math.max(0,Math.floor(v.currentTime*last.bpm/60));
+      b.querySelector('.hud').textContent='T+'+fmtT(v.currentTime)+' · TAKT '+(Math.floor(bi/last.bar)+1)+'.'+(bi%last.bar+1)});
+    const v0=vids()[0];if(v0&&!drag)$('tPlay').textContent=v0.paused?'Play':'Pause';
+  }
+  requestAnimationFrame(loop)})();
+
 $('bGo').onclick=async()=>{
   $('bGo').disabled=true;
   try{await renderAll();status('Fertig','ok')}catch(e){status('Fehler: '+e.message,'warn')}

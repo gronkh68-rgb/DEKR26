@@ -301,7 +301,9 @@ def render(path, out, bpm, beats_per_loop=None, total_beats=None, anchor=None, f
         err = p.stderr.read().decode("utf-8", "replace")
         p.stderr.close()
         raise SystemExit("ffmpeg-Fehler:\n" + err[-800:])
+    snapped = len(xs) > 2  # jeder Treffer liegt auf einem eigenen Beat
     return {"out": out, "bpm": bpm, "beats_per_loop": bpl, "total_beats": total_beats,
+            "hit_beats": list(range(bpl)) if snapped else [0],
             "frames": n_out, "fps": fps, "duration": round(n_out / fps, 3), "size": [w, h]}
 
 

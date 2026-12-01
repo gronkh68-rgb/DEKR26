@@ -32,9 +32,17 @@ python3 server.py --host 127.0.0.1 --port 8080
 Für den Betrieb in der Cloud: `docker build -t rhythmloop . && docker run -p 8080:8080 -e RHYTHMLOOP_TOKEN=geheim rhythmloop`
 und die Seite mit `?token=geheim` öffnen. **Ohne Token kann jeder, der die URL kennt, Dateien hochladen und rendern.**
 
-## Design
+## Design und Bedienung (Braindance-Editor)
 
-Die Web-UI nutzt das Designsystem „DEUKRO Cyber“ (Farb-Tokens, Orbitron/Rajdhani/Share Tech Mono, abgeschnittene Ecken, Scanlines). Bei Fehlern wechselt die Seite in den Alarm-Modus (rot); „Weniger Effekte“ und `prefers-reduced-motion` schalten alle Animationen ab. Die Tokens stehen als CSS-Variablen am Anfang von `index.html`; ändert sich das Designsystem, dort nachziehen.
+Die Web-UI nutzt das Designsystem „DEUKRO Cyber“ (Farb-Tokens, Orbitron/Rajdhani/Share Tech Mono, abgeschnittene Ecken, Scanlines) mit Braindance-Elementen:
+
+- **Layout:** links die Werte (Quelle, Lied-BPM/Takt, Analyse), in der Mitte die Bühne (BD-Timeline und Videos), rechts die Optionen.
+- **BD-Timeline:** Lied als Takt-Blöcke, pro Clip die Loop-Blöcke mit den Treffern als gelbe Marker. Klicken/Ziehen scrubbt alle Clips synchron; `Play`, `− Takt`, `+ Takt` springen taktgenau.
+- **HUD** im Video: Timecode und Takt (`T+00:21.79 · TAKT 12.3`), Eckmarken, Scanlines. Nur das erste Video hat Ton, damit das Lied nicht mehrfach überlagert läuft.
+- **Scan-Modi** (Visuell/Thermal/Audio): reine Vorschau per CSS-Filter, der Export bleibt unverändert.
+- **Alarm-Modus:** Bei Fehlern wird die Seite rot. „Weniger Effekte“ und `prefers-reduced-motion` schalten Animationen ab.
+
+Die Tokens stehen als CSS-Variablen am Anfang von `index.html`; ändert sich das Designsystem, dort nachziehen.
 
 ## Grenzen
 
