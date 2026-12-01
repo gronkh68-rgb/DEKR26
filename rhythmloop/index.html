@@ -44,11 +44,13 @@ a{color:var(--cyan)}
 <main>
  <section class="card">
   <h2>01 // QUELLE</h2>
-  <div class="drop" id="dz">GIF / Video hier ablegen oder <b>klicken</b><input type="file" id="f" accept=".gif,.mp4,.mov,.webm,.mkv,.avi" hidden></div>
+  <div class="drop" id="dz">GIFs / Videos hier ablegen oder <b>klicken</b> (mehrere moeglich)<input type="file" id="f" accept=".gif,.mp4,.mov,.webm,.mkv,.avi" multiple hidden></div>
   <div id="srcinfo" class="hint"></div>
-  <label>Audio (optional, nur MP4)</label>
+  <label>Lied (BPM + Takt werden automatisch erkannt)</label>
   <input type="file" id="af" accept=".mp3,.wav,.m4a,.ogg,.flac">
-  <button id="bAna" disabled>ANALYSIEREN</button>
+  <div id="song" class="hint"></div>
+  <button id="bAuto" class="go" disabled>AUTO: ANALYSE + ALLE CLIPS RENDERN</button>
+  <button id="bAna" disabled>NUR ANALYSIEREN</button>
   <div id="status"></div>
  </section>
 
@@ -63,10 +65,10 @@ a{color:var(--cyan)}
   <h2>03 // RHYTHMUS</h2>
   <div class="row">
    <div><label>BPM</label><input id="bpm" type="number" min="30" max="300" step="0.01" value="120"></div>
-   <div><label>Beats pro Loop</label><input id="bpl" type="number" min="1" max="32" value="1"></div>
+   <div><label>Beats pro Loop</label><input id="bpl" type="number" min="1" max="32" placeholder="auto"></div>
   </div>
   <div class="row">
-   <div><label>Laenge in Beats</label><input id="beats" type="number" min="1" max="2000" value="16"></div>
+   <div><label>Laenge in Beats (mit Lied: Liedlaenge)</label><input id="beats" type="number" min="1" max="2000" value="16"></div>
    <div><label>Anker-Frame (leer = staerkster Treffer)</label><input id="anchor" type="number" min="0" placeholder="auto"></div>
   </div>
   <div class="row">
@@ -74,15 +76,12 @@ a{color:var(--cyan)}
    <div><label>Max. Breite</label><select id="width"><option>320</option><option selected>640</option><option>1080</option></select></div>
   </div>
   <label><input type="checkbox" id="snap" checked style="width:auto"> Mehrere Treffer einzeln auf Beats ziehen</label>
-  <button id="bBpm" disabled>BPM AUS AUDIO SCHAETZEN</button>
-  <button id="bGo" class="go" disabled>RENDERN</button>
+    <button id="bGo" class="go" disabled>RENDERN</button>
  </section>
 
  <section class="card" id="res" style="display:none">
   <h2>04 // ERGEBNIS</h2>
-  <div id="resinfo" class="hint"></div>
-  <div id="resmedia"></div>
-  <a id="dl" href="#">&gt; Download</a>
+    <div id="resmedia"></div>
  </section>
 </main>
 
@@ -90,7 +89,7 @@ a{color:var(--cyan)}
 const $=id=>document.getElementById(id);
 const tok=new URLSearchParams(location.search).get('token');
 const api=(p,params)=>{const q=new URLSearchParams(params||{});if(tok)q.set('token',tok);return p+'?'+q};
-let srcId=null,audId=null,ana=null,audOffset=0;
+let srcs=[],audId=null,song=null,sel=0;   // srcs: {file,id,ana}
 
 const status=(t,c)=>{$('status').innerHTML=c?`<span class="${c}">${t}</span>`:t};
 async function post(url,body){
@@ -99,33 +98,47 @@ async function post(url,body){
   if(!r.ok)throw new Error(j.error||r.statusText);
   return j;
 }
-async function upload(file){
-  return (await post(api('/api/upload',{name:file.name}),file)).id;
+const upload=async f=>(await post(api('/api/upload',{name:f.name}),f)).id;
+
+function pick(files){
+  files=[...files||[]];if(!files.length)return;
+  srcs=files.map(file=>({file,id:null,ana:null}));sel=0;
+  $('srcinfo').innerHTML=srcs.map((s,i)=>`<a href="#" data-i="${i}">${s.file.name}</a>`).join(' &middot; ');
+  $('bAna').disabled=false;$('bGo').disabled=true;refreshAuto();
 }
-function pick(file){
-  if(!file)return;
-  srcId=null;ana=null;$('srcinfo').textContent=file.name+' ('+(file.size/1048576).toFixed(1)+' MB)';
-  $('bAna').disabled=false;$('bGo').disabled=true;$('dz').dataset.file='1';
-  $('dz')._file=file;
-}
+const refreshAuto=()=>{$('bAuto').disabled=!(srcs.length&&song)};
 $('dz').onclick=()=>$('f').click();
-$('f').onchange=e=>pick(e.target.files[0]);
+$('f').onchange=e=>pick(e.target.files);
 ['dragover','dragenter'].forEach(ev=>$('dz').addEventListener(ev,e=>{e.preventDefault();$('dz').classList.add('on')}));
 ['dragleave','drop'].forEach(ev=>$('dz').addEventListener(ev,e=>{e.preventDefault();$('dz').classList.remove('on')}));
-$('dz').addEventListener('drop',e=>pick(e.dataTransfer.files[0]));
-$('af').onchange=()=>{audId=null;audOffset=0;$('bBpm').disabled=!$('af').files[0]};
+$('dz').addEventListener('drop',e=>pick(e.dataTransfer.files));
+$('srcinfo').onclick=e=>{const i=e.target.dataset&&e.target.dataset.i;if(i==null)return;e.preventDefault();sel=+i;if(srcs[sel].ana)showAna(srcs[sel].ana)};
 
-$('bAna').onclick=async()=>{
-  const file=$('dz')._file;if(!file)return;
-  $('bAna').disabled=true;
+$('af').onchange=async()=>{
+  const f=$('af').files[0];audId=null;song=null;refreshAuto();if(!f)return;
   try{
-    status('Upload...');srcId=await upload(file);
-    status('Analyse laeuft...');ana=await post(api('/api/analyze',{id:srcId}));
-    showAna();status('Analyse fertig','ok');$('bGo').disabled=false;
-  }catch(e){status('Fehler: '+e.message,'warn')}
+    $('song').textContent='Lied wird analysiert...';audId=await upload(f);
+    song=await post(api('/api/bpm',{id:audId}));
+    $('bpm').value=song.bpm;
+    $('song').innerHTML=`<span class="ok">${song.bpm} BPM &middot; ${song.beats_per_bar}/4-Takt &middot; Schlag 1 bei ${song.downbeat_offset}s</span> (BPM im Feld rechts korrigierbar)`;
+    refreshAuto();
+  }catch(e){$('song').innerHTML=`<span class="warn">Fehler: ${e.message}</span>`}
+};
+
+async function analyzeAll(){
+  for(let i=0;i<srcs.length;i++){
+    const s=srcs[i];status(`Analyse ${i+1}/${srcs.length}...`);
+    if(!s.id)s.id=await upload(s.file);
+    if(!s.ana)s.ana=await post(api('/api/analyze',{id:s.id}));
+    if(i===sel)showAna(s.ana);
+  }
+}
+$('bAna').onclick=async()=>{
+  $('bAna').disabled=true;
+  try{await analyzeAll();status('Analyse fertig','ok');$('bGo').disabled=false}catch(e){status('Fehler: '+e.message,'warn')}
   $('bAna').disabled=false;
 };
-function showAna(){
+function showAna(ana){
   const l=ana.loop;
   $('kv').innerHTML=[
     ['Datei',`${ana.width}x${ana.height} @ ${ana.fps.toFixed(1)} fps`],
@@ -135,7 +148,6 @@ function showAna(){
     ['Abstand',ana.hit_gap_seconds.join(' / ')+' s'],
     ['Empfehlung',`${ana.suggested_beats_per_loop} Beat(s) pro Loop`]
   ].map(([a,b])=>`<span>${a}</span><span>${b}</span>`).join('');
-  $('bpl').value=ana.suggested_beats_per_loop;
   const c=$('cv'),x=c.getContext('2d'),m=ana.motion,mx=Math.max(...m,1e-6);
   x.clearRect(0,0,c.width,c.height);
   x.strokeStyle='#00cfff';x.shadowColor='#00cfff';x.shadowBlur=6;x.beginPath();
@@ -143,33 +155,32 @@ function showAna(){
   x.stroke();x.strokeStyle='#39ff14';x.shadowColor='#39ff14';
   ana.hits.forEach(h=>{const px=h.frame/(m.length-1||1)*(c.width-8)+4;x.beginPath();x.moveTo(px,0);x.lineTo(px,c.height);x.stroke()});
 }
-$('bBpm').onclick=async()=>{
-  $('bBpm').disabled=true;
-  try{
-    status('Audio-Upload...');audId=audId||await upload($('af').files[0]);
-    status('Schaetze BPM...');const r=await post(api('/api/bpm',{id:audId}));
-    $('bpm').value=r.bpm;audOffset=r.offset;status(`BPM ${r.bpm}, erster Beat bei ${r.offset}s`,'ok');
-  }catch(e){status('Fehler: '+e.message,'warn')}
-  $('bBpm').disabled=false;
-};
-$('bGo').onclick=async()=>{
-  $('bGo').disabled=true;status('Rendere...');
-  try{
-    const p={id:srcId,bpm:$('bpm').value,bpl:$('bpl').value,beats:$('beats').value,format:$('fmt').value,
-      width:$('width').value,snap:$('snap').checked?'1':'0'};
+
+async function renderAll(){
+  $('res').style.display='';$('resmedia').innerHTML='';
+  const fmt=$('fmt').value;
+  for(let i=0;i<srcs.length;i++){
+    const s=srcs[i];status(`Rendere ${i+1}/${srcs.length}...`);
+    const p={id:s.id,bpm:$('bpm').value,format:fmt,width:$('width').value,snap:$('snap').checked?'1':'0'};
+    if($('bpl').value)p.bpl=$('bpl').value;else if(song)p.bar=song.beats_per_bar;
     if($('anchor').value!=='')p.anchor=$('anchor').value;
-    if($('af').files[0]&&p.format==='mp4'){
-      audId=audId||await upload($('af').files[0]);p.audio=audId;p.offset=audOffset;
-      delete p.beats; // Laenge ergibt sich aus der Audiodauer
-    }
+    if(audId&&fmt==='mp4'){p.audio=audId;p.offset=song?song.downbeat_offset:0}
+    else p.beats=$('beats').value;
     const r=await post(api('/api/render',p));
     const u=r.url+(tok?'?token='+encodeURIComponent(tok):'');
-    $('res').style.display='';
-    $('resmedia').innerHTML=p.format==='gif'?`<img class="out" src="${u}">`:`<video src="${u}" controls loop autoplay muted playsinline></video>`;
-    $('resinfo').textContent=`${r.bpm} BPM · ${r.total_beats} Beats · ${r.duration}s · ${r.size[0]}x${r.size[1]} @ ${r.fps}fps`;
-    $('dl').href=u+(tok?'&':'?')+'dl=1';status('Fertig','ok');
-  }catch(e){status('Fehler: '+e.message,'warn')}
+    $('resmedia').insertAdjacentHTML('beforeend',`<div style="margin-top:12px"><div class="hint">${s.file.name} &middot; ${r.beats_per_loop} Beat(s)/Loop &middot; ${r.duration}s &middot; ${r.size[0]}x${r.size[1]} &middot; <a href="${u+(tok?'&':'?')}dl=1">Download</a></div>`+
+      (fmt==='gif'?`<img class="out" src="${u}">`:`<video src="${u}" controls loop playsinline></video>`)+'</div>');
+  }
+}
+$('bGo').onclick=async()=>{
+  $('bGo').disabled=true;
+  try{await renderAll();status('Fertig','ok')}catch(e){status('Fehler: '+e.message,'warn')}
   $('bGo').disabled=false;
+};
+$('bAuto').onclick=async()=>{
+  $('bAuto').disabled=true;
+  try{await analyzeAll();$('bGo').disabled=false;await renderAll();status('Fertig','ok')}catch(e){status('Fehler: '+e.message,'warn')}
+  $('bAuto').disabled=false;
 };
 </script>
 </body>

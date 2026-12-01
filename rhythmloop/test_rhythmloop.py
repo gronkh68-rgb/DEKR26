@@ -84,7 +84,45 @@ class T(unittest.TestCase):
                         "-i", "-", path], input=x.tobytes(), check=True)
         e = rl.estimate_bpm(path)
         self.assertAlmostEqual(e["bpm"], bpm, delta=1.0)
-        self.assertAlmostEqual(e["offset"] % (60 / bpm), 0.25, delta=0.05)
+        self.assertAlmostEqual(e["offset"] % (60 / bpm), 0.25, delta=0.03)
+
+    def _accented(self, bpm, bar, name, down_beat=1):
+        """Klicks mit Akzent auf jedem bar-ten Schlag (Schlag 'down_beat' des Taktes)."""
+        sr = 22050
+        x = np.zeros(sr * 40, np.float32)
+        step = 60 / bpm * sr
+        for n, k in enumerate(np.arange(int(0.2 * sr), len(x) - 2000, step).astype(int)):
+            amp = 1.0 if n % bar == down_beat else 0.35
+            x[k:k + 1500] += amp * (np.random.RandomState(k).randn(1500) * np.exp(-np.arange(1500) / 300)).astype(np.float32)
+        path = self.p(name)
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(sr), "-ac", "1",
+                        "-i", "-", path], input=x.tobytes(), check=True)
+        return path
+
+    def test_bar_detection_4_4(self):
+        e = rl.estimate_bpm(self._accented(120, 4, "b4.wav", down_beat=1))
+        self.assertEqual(e["beats_per_bar"], 4)
+        # Schlag 1 = 2. Klick -> 0.2 + 0.5 s
+        self.assertAlmostEqual(e["downbeat_offset"] % e["bar_seconds"], 0.7, delta=0.03)
+
+    def test_bar_detection_3_4(self):
+        e = rl.estimate_bpm(self._accented(120, 3, "b3.wav", down_beat=0))
+        self.assertEqual(e["beats_per_bar"], 3)
+
+    def test_fit_bpl(self):
+        self.assertEqual(rl.fit_bpl(3, 4), 4)
+        self.assertEqual(rl.fit_bpl(1, 4), 1)
+        self.assertEqual(rl.fit_bpl(6, 4), 8)  # Gleichstand 4/8 -> groesserer Wert
+        self.assertEqual(rl.fit_bpl(2, 3), 3)
+
+    def test_auto_batch(self):
+        save_gif(ball_frames(20, 3), self.p("x1.gif"))
+        save_gif(ball_frames(24, 1, bounces=2), self.p("x2.gif"))
+        r = rl.auto(self._accented(128, 4, "song.wav", 0), [self.p("x1.gif"), self.p("x2.gif")], self.p("outd"))
+        self.assertEqual(len(r["clips"]), 2)
+        for c in r["clips"]:
+            self.assertTrue(os.path.getsize(c["out"]) > 1000)
+            self.assertAlmostEqual(c["duration"], 40 - r["song"]["downbeat_offset"], delta=1.0)
 
 
 if __name__ == "__main__":

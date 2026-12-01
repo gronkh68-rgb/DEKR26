@@ -200,7 +200,33 @@ def estimate_bpm(path, lo=80.0, hi=160.0, seconds=90):
             sc = flux[pos].mean()
             if sc > best[0]:
                 best = (sc, float(bpm), float(ph))
-    return {"bpm": round(best[1], 2), "offset": round(best[2] * hop / sr, 3)}
+    _, bpm, ph = best
+    p = 60.0 / bpm * sr / hop
+    pos = np.rint(ph + np.arange(int((len(flux) - ph) / p)) * p).astype(int)
+    st = flux[pos[pos < len(flux)]]
+    bar, down = _find_bar(st)
+    beat = 60.0 / bpm
+    # Fluss-Index i = Uebergang Frame i -> i+1; Zeitpunkt = Fenstermitte von Frame i+1
+    off = (ph + 1) * hop / sr + (win / 2) / sr
+    return {"bpm": round(bpm, 2), "offset": round(off, 3), "beats_per_bar": bar,
+            "downbeat_offset": round(off + down * beat, 3), "bar_seconds": round(bar * beat, 3)}
+
+
+def _find_bar(st):
+    """Takt (4 oder 3 Schlaege) und Index des Schlags 1 aus den Beat-Staerken.
+    4/4 ist Standard; 3/4 nur, wenn der Akzent dort deutlich klarer ist."""
+    if len(st) < 12:
+        return 4, 0
+    m = float(st.mean()) or 1.0
+
+    def contrast(bar):
+        n = len(st) // bar * bar
+        a = st[:n].reshape(-1, bar).mean(0)
+        return (a.max() - np.delete(a, a.argmax()).mean()) / m, int(a.argmax())
+
+    c4, o4 = contrast(4)
+    c3, o3 = contrast(3)
+    return (3, o3) if c3 > c4 * 1.3 and c3 > 0.25 else (4, o4)
 
 
 # ------------------------------------------------------------------------ Rendern
@@ -279,6 +305,31 @@ def render(path, out, bpm, beats_per_loop=None, total_beats=None, anchor=None, f
             "frames": n_out, "fps": fps, "duration": round(n_out / fps, 3), "size": [w, h]}
 
 
+def fit_bpl(bpl, bar):
+    """Beats pro Loop an den Takt anpassen: Teiler oder Vielfaches der Taktlaenge,
+    damit der Loop nicht gegen die '1' wegdriftet."""
+    cands = [d for d in range(1, bar + 1) if bar % d == 0] + [bar * k for k in (2, 3, 4)]
+    return min(cands, key=lambda c: (abs(c - bpl), -c))
+
+
+def auto(audio, inputs, outdir, fmt="mp4", max_width=640, fps=None):
+    """Lied analysieren und jeden Clip passend zu BPM, Takt und Songlaenge rendern."""
+    import os
+    est = estimate_bpm(audio)
+    os.makedirs(outdir, exist_ok=True)
+    results = []
+    for i, path in enumerate(inputs):
+        ana = analyze(path)
+        bpl = fit_bpl(ana["suggested_beats_per_loop"], est["beats_per_bar"])
+        name = "%02d_%s.%s" % (i + 1, os.path.splitext(os.path.basename(path))[0], fmt)
+        r = render(path, os.path.join(outdir, name), est["bpm"], beats_per_loop=bpl,
+                   fps=fps, max_width=max_width, audio=audio if fmt == "mp4" else None,
+                   audio_offset=est["downbeat_offset"], analysis=ana)
+        r["loop"] = ana["loop"]
+        results.append(r)
+    return {"song": est, "clips": results}
+
+
 # --------------------------------------------------------------------------- CLI
 
 def _print_analysis(a):
@@ -304,6 +355,13 @@ def main(argv=None):
     p = sub.add_parser("bpm", help="BPM + Beat-Versatz einer Audiodatei schaetzen")
     p.add_argument("audio")
 
+    p = sub.add_parser("auto", help="Lied + Clips: BPM/Takt erkennen und alle Clips passend rendern")
+    p.add_argument("audio")
+    p.add_argument("inputs", nargs="+")
+    p.add_argument("-o", "--outdir", required=True)
+    p.add_argument("--format", choices=["mp4", "gif"], default="mp4")
+    p.add_argument("--max-width", type=int, default=640)
+
     p = sub.add_parser("render", help="Rhythmus-Video/GIF erzeugen")
     p.add_argument("input")
     p.add_argument("-o", "--out", required=True, help="Ziel (.mp4 oder .gif)")
@@ -324,6 +382,8 @@ def main(argv=None):
             print(json.dumps(r, indent=2))
         else:
             _print_analysis(r)
+    elif a.cmd == "auto":
+        print(json.dumps(auto(a.audio, a.inputs, a.outdir, a.format, a.max_width), indent=2))
     elif a.cmd == "bpm":
         print(json.dumps(estimate_bpm(a.audio)))
     else:
@@ -332,8 +392,8 @@ def main(argv=None):
             if not a.audio:
                 raise SystemExit("--bpm auto braucht --audio")
             est = estimate_bpm(a.audio)
-            bpm, off = est["bpm"], (est["offset"] if off is None else off)
-            print("BPM geschaetzt: %s, Beat-Versatz %.3f s" % (bpm, off))
+            bpm, off = est["bpm"], (est["downbeat_offset"] if off is None else off)
+            print("BPM %s, %d/4-Takt, Schlag 1 bei %.3f s" % (bpm, est["beats_per_bar"], off))
         else:
             bpm = float(a.bpm)
         res = render(a.input, a.out, bpm, a.beats_per_loop, a.beats, a.anchor, a.fps,

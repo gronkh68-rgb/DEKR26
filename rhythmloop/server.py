@@ -135,10 +135,14 @@ class H(BaseHTTPRequestHandler):
                 bpm = float(q.get("bpm", 120))
                 if not 30 <= bpm <= 300:
                     return self._json({"error": "BPM muss 30..300 sein"}, 400)
+                ana, bpl = None, int(q["bpl"]) if q.get("bpl") else None
+                if q.get("bar") and bpl is None:  # an den Takt des Liedes anpassen
+                    ana = rl.analyze(fp)
+                    bpl = rl.fit_bpl(ana["suggested_beats_per_loop"], int(q["bar"]))
                 with RENDER_LOCK:
                     res = rl.render(
-                        fp, out, bpm,
-                        beats_per_loop=int(q["bpl"]) if q.get("bpl") else None,
+                        fp, out, bpm, analysis=ana,
+                        beats_per_loop=bpl,
                         total_beats=int(q["beats"]) if q.get("beats") else None,
                         anchor=int(q["anchor"]) if q.get("anchor") else None,
                         fps=float(q["fps"]) if q.get("fps") else None,

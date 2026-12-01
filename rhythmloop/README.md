@@ -7,7 +7,8 @@ GIF oder Video rein → Loop (Abstand) und Treffer (Punkt mit maximaler Bewegung
 1. **Loop-Erkennung** – vergleicht Frames mit Versatz `lag` (32×32 Graustufen). Das kleinste `lag` mit deutlichem Minimum ist die Loop-Länge. Findet sich keins (typisches GIF, das nur einen Durchlauf enthält), gilt der ganze Clip als Loop; die Konfidenz zeigt, wie nahtlos Ende → Anfang ist.
 2. **Treffer** – Maxima der Bildänderung im zyklischen Loop. Gleichmäßig verteilte Treffer ⇒ Empfehlung „n Beats pro Loop“.
 3. **Rendern** – Loop wird so gedreht, dass der stärkste Treffer auf Beat 1 liegt, und auf `beats_per_loop × 60/BPM` Sekunden gestreckt. Bei mehreren Treffern wird jeder einzeln exakt auf seinen Beat gezogen (stückweise lineare Zeitverzerrung; mit `--no-snap` abschaltbar). Frames werden nächstgelegen gewählt, kein Überblenden.
-4. **Audio (optional)** – `--bpm auto` schätzt BPM und Beat-Versatz (Spektralfluss + Kammsuche, 80–160 BPM); das Audio wird ab dem ersten Beat untergemischt.
+4. **Lied → BPM + Takt** – Spektralfluss + Kammsuche (80–160 BPM) liefert BPM und Beat-Raster. Aus den Beat-Stärken wird der Takt (4/4 Standard, 3/4 nur bei klarem Akzent) und die Position von Schlag 1 bestimmt. Das Lied startet im Video ab Schlag 1.
+5. **Auto** – `auto` passt jeden Clip an: Beats pro Loop werden auf den Takt gerundet (Teiler oder Vielfaches), damit der Loop nicht gegen die „1“ wegdriftet; Länge = Liedlänge.
 
 ## CLI
 
@@ -16,7 +17,8 @@ python3 rhythmloop.py analyze clip.gif
 python3 rhythmloop.py render clip.gif -o out.mp4 --bpm 128 --beats 32
 python3 rhythmloop.py render clip.gif -o out.gif --bpm 100 --beats-per-loop 2
 python3 rhythmloop.py render clip.gif -o out.mp4 --bpm auto --audio song.mp3
-python3 rhythmloop.py bpm song.mp3
+python3 rhythmloop.py bpm song.mp3          # BPM, Takt, Schlag-1-Position
+python3 rhythmloop.py auto song.mp3 a.gif b.mp4 -o ausgabe/   # alles passend zum Lied
 ```
 
 Wichtige Optionen: `--beats-per-loop`, `--anchor FRAME` (Frame, der auf Beat 1 liegen soll), `--fps`, `--max-width`.
@@ -33,7 +35,7 @@ und die Seite mit `?token=geheim` öffnen. **Ohne Token kann jeder, der die URL 
 ## Grenzen
 
 - „Treffer“ = stärkste Bewegung. Bei Inhalten, bei denen der Takt woanders liegt (z. B. Stillstand statt Schlag), den Anker per `--anchor`/Anker-Feld setzen.
-- Die BPM-Schätzung ist für klar rhythmische Musik gedacht; im Zweifel BPM manuell setzen.
+- Die BPM-/Takt-Schätzung ist für klar rhythmische Musik gedacht (nur die ersten 90 s werden analysiert, konstantes Tempo vorausgesetzt). Halbe/doppelte BPM und 6/8 vs. 3/4 sind typische Fehlerquellen – im UI lässt sich die BPM korrigieren. Zeitgenauigkeit des Beat-Rasters: ca. ±30 ms.
 - Transparenz in GIFs wird nicht erhalten. Eingabe-FPS werden auf 1–60 begrenzt, Analyse auf die ersten 1500 Frames.
 - Variable GIF-Frame-Dauern werden auf ein festes Raster umgerechnet.
 
