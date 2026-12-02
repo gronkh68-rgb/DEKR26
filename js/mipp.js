@@ -184,8 +184,13 @@
         if (land) t.country = land;
         if (from) t.from = from;
         t.impAt = now;
-        if (how === 'verschoben' || how === 'geändert') { t.chg = chg; t.chgK = how; t.chgAt = now; if (movedFrom) t.movedFrom = movedFrom; }
-        else if (e && e.chg) { t.chg = e.chg; t.chgK = e.chgK; t.chgAt = e.chgAt; if (e.movedFrom) t.movedFrom = e.movedFrom; }
+        // Verlauf: bei jeder erkannten Verschiebung/Änderung wird der vorherige Stand angehängt (höchstens die letzten 12 Einträge)
+        var hist2 = (e && e.hist) || [];
+        if (how === 'verschoben' || how === 'geändert') {
+          t.chg = chg; t.chgK = how; t.chgAt = now; if (movedFrom) t.movedFrom = movedFrom;
+          if (e) hist2 = hist2.concat([{ at: now, week: e.week, day: e.day, hall: e.hall, pos: e.pos, scope: e.scope, usa: e.usa, country: e.country }]).slice(-12);
+        } else if (e && e.chg) { t.chg = e.chg; t.chgK = e.chgK; t.chgAt = e.chgAt; if (e.movedFrom) t.movedFrom = e.movedFrom; }
+        if (hist2.length) t.hist = hist2;
         var src = cur || e;
         if (src && src.k2) t.k2 = src.k2;
         if (src && src.k5) t.k5 = src.k5;

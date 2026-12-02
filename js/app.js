@@ -73,8 +73,15 @@
     if (extra && extra.country) t.country = extra.country;
     if (extra && extra.from) t.from = extra.from;
     if (extra && extra.imp) t.impAt = extra.imp;
-    if (extra && extra.chg) { t.chg = extra.chg; t.chgK = extra.chgK; t.chgAt = Date.now(); if (extra.movedFrom) t.movedFrom = extra.movedFrom; }
-    else if (prev && prev.chg) { t.chg = prev.chg; t.chgK = prev.chgK; t.chgAt = prev.chgAt; if (prev.movedFrom) t.movedFrom = prev.movedFrom; }
+    // Verlauf: bei jeder erkannten Verschiebung/Änderung wird der vorherige Stand angehängt (höchstens die letzten 12 Einträge)
+    var carryHist = (prev && prev.hist) || [];
+    if (extra && extra.chg) {
+      t.chg = extra.chg; t.chgK = extra.chgK; t.chgAt = Date.now(); if (extra.movedFrom) t.movedFrom = extra.movedFrom;
+      if (prev) {
+        carryHist = carryHist.concat([{ at: Date.now(), week: prev.week, day: prev.day, hall: prev.hall, pos: prev.pos, scope: prev.scope, usa: prev.usa, country: prev.country }]).slice(-12);
+      }
+    } else if (prev && prev.chg) { t.chg = prev.chg; t.chgK = prev.chgK; t.chgAt = prev.chgAt; if (prev.movedFrom) t.movedFrom = prev.movedFrom; }
+    if (carryHist.length) t.hist = carryHist;
     var src = cur || prev;   // „abgeschlossen" und Kisten bleiben bei erneutem Planen/Import erhalten
     if (src && src.k2) t.k2 = src.k2;
     if (src && src.k5) t.k5 = src.k5;
@@ -282,10 +289,75 @@
     var from = t.from ? ' <span class="badge">aus Halle ' + esc(t.from) + '</span>' : '';
     var fresh = t.chg && Date.now() - t.chgAt < 864e5;   // Vermerk 24 Stunden lang
     return from + (t.scope ? ' <span class="badge">' + esc(t.scope) + '</span>' : '') + Countries.badge(t.country || (t.usa ? 'US' : '')) +
-      (fresh ? ' <span class="badge chg" title="' + esc(t.chg) + '">' + esc(t.chgK || 'geändert') + (t.chgK === 'verschoben' && t.movedFrom ? ' von ' + esc(t.movedFrom) : '') + '</span>' : '') +
+      (fresh ? ' <span class="badge chg" title="' + esc(t.chg) + ' – Verlauf anzeigen" data-hist="' + esc(t.id) + '">' + esc(t.chgK || 'geändert') + (t.chgK === 'verschoben' && t.movedFrom ? ' von ' + esc(t.movedFrom) : '') + '</span>' : '') +
       (t.k2 || t.k5 ? ' <span class="badge kis" title="Kisten">' + (t.k2 ? 'K2 ×' + t.k2 : '') + (t.k2 && t.k5 ? ' · ' : '') + (t.k5 ? 'K5 ×' + t.k5 : '') + '</span>' : '') +
       (openProb[t.kr] ? ' <span class="badge prob">Problem</span>' : '');
   }
+  // ---------- Verlauf einer KR (grafisch statt als Fließtext) ----------
+  // Verlauf = frühere Stände (t.hist, je Import angehängt) plus der aktuelle Stand als letzter Schritt
+  function histNodes(t) {
+    return (t.hist || []).concat([{ week: t.week, day: t.day, hall: t.hall, pos: t.pos, scope: t.scope, usa: t.usa, country: t.country, from: t.from }]);
+  }
+  // Was sich zwischen zwei Stationen geändert hat (für die Beschriftung des Pfeils bzw. die Druckliste)
+  function histDiff(a, b) {
+    var parts = [];
+    if (a.week !== b.week || a.day !== b.day) {
+      parts.push(a.week === b.week
+        ? dayShort(a.week, a.day) + ' → ' + dayShort(b.week, b.day) + ' (' + kwText(b.week) + ')'
+        : dayShort(a.week, a.day) + ' (' + kwText(a.week) + ') → ' + dayShort(b.week, b.day) + ' (' + kwText(b.week) + ')');
+    }
+    if ((a.pos || '') !== (b.pos || '') || (a.hall || '') !== (b.hall || '') || (a.from || '') !== (b.from || '')) {
+      parts.push('Position ' + (a.pos ? posText(a.hall, a.pos) : a.from ? 'Halle ' + a.from : '–') + ' → ' + (b.pos ? posText(b.hall, b.pos) : b.from ? 'Halle ' + b.from : '–'));
+    }
+    if ((a.scope || '') !== (b.scope || '')) parts.push('Lieferumfang ' + (a.scope || '–') + ' → ' + (b.scope || '–'));
+    if (!!a.usa !== !!b.usa) parts.push(b.usa ? 'jetzt USA' : 'nicht mehr USA');
+    else if ((a.country || '') !== (b.country || '')) parts.push('Land ' + (a.country ? Countries.name(a.country) : '–') + ' → ' + (b.country ? Countries.name(b.country) : '–'));
+    return parts.join('; ');
+  }
+  function histBoxHtml(n, isNow) {
+    return '<div class="hist-box' + (isNow ? ' now' : '') + '"><b>' + esc(dayShort(n.week, n.day)) + '</b><small>' + esc(kwText(n.week)) + '</small><div class="hist-chips">' +
+      (n.pos ? '<span class="badge">' + esc(posText(n.hall, n.pos)) + '</span>' : n.from ? '<span class="badge">aus Halle ' + esc(n.from) + '</span>' : '<span class="badge">ohne Position</span>') +
+      (n.scope ? ' <span class="badge">' + esc(n.scope) + '</span>' : '') + Countries.badge(n.country || (n.usa ? 'US' : '')) + '</div>' +
+      (isNow ? '<small class="hist-now-lbl">AKTUELL</small>' : '') + '</div>';
+  }
+  function renderHistFlow(nodes) {
+    var html = '';
+    nodes.forEach(function (n, i) {
+      if (i > 0) { var d = histDiff(nodes[i - 1], n); html += '<div class="hist-arrow"><span>→</span>' + (d ? '<small>' + esc(d) + '</small>' : '') + '</div>'; }
+      html += histBoxHtml(n, i === nodes.length - 1);
+    });
+    return html;
+  }
+  function renderHistPrint(nodes, kr) {
+    var rows = nodes.map(function (n, i) {
+      var cap = i > 0 ? histDiff(nodes[i - 1], n) : 'Erster bekannter Stand';
+      return '<tr><td>' + esc(dayShort(n.week, n.day)) + ' (' + esc(kwText(n.week)) + ')</td><td>' + esc(n.pos ? posText(n.hall, n.pos) : n.from ? 'Halle ' + n.from : '–') +
+        '</td><td>' + esc(n.scope || '–') + '</td><td>' + esc(n.usa ? 'USA' : n.country ? Countries.name(n.country) : '–') + '</td><td>' + esc(cap) + '</td></tr>';
+    }).join('');
+    return '<h2>KR ' + esc(kr) + ' · Verlauf</h2><table><thead><tr><th>Geplanter Tag</th><th>Position</th><th>Lieferumfang</th><th>Land</th><th>Änderung</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="hist-print-foot">Gedruckt am ' + esc(new Date().toLocaleString('de-DE')) + ' · DEUKRO26</div>';
+  }
+  function openHist(id) {
+    var t = Store.get().tasksAll[id];
+    if (!t) return;
+    var nodes = histNodes(t);
+    $('histTitle').textContent = 'KR ' + t.kr + ' · Verlauf';
+    if (nodes.length <= 1) { $('histFlow').innerHTML = '<div class="empty">Kein aufgezeichneter Verlauf (vor dieser Funktion geändert).</div>'; $('histPrintBtn').hidden = true; }
+    else { $('histFlow').innerHTML = renderHistFlow(nodes); $('histPrint').innerHTML = renderHistPrint(nodes, t.kr); $('histPrintBtn').hidden = false; }
+    $('histModal').hidden = false;
+  }
+  document.body.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-hist]');
+    if (b) openHist(b.dataset.hist);
+  });
+  $('histClose').onclick = function () { $('histModal').hidden = true; };
+  $('histPrintBtn').onclick = function () {
+    document.body.classList.add('print-hist');
+    var done = function () { document.body.classList.remove('print-hist'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+    setTimeout(done, 60000);
+  };
 
   // ---------- Linke Spalte ----------
   // Tage ein-/ausklappen und ausblenden (im Browser gemerkt). Standard: nur der heutige Tag ist offen.
@@ -489,7 +561,7 @@
         (sel.id ? (Store.get().tasks[sel.id] && Store.get().tasks[sel.id].from ? 'Lieferung aus Halle ' + esc(Store.get().tasks[sel.id].from) : 'Eintrag ohne Position') : 'Position ' + esc(Halls.label(sel.hall, sel.pos))) + '</div>';
       var notes = ts.filter(function (t) { return t.chg && Date.now() - t.chgAt < 864e5; });
       if (!ts.length) html += '<div class="empty">Kein Beipack geplant.</div>';
-      notes.forEach(function (t) { html += '<div class="note">KR ' + esc(t.kr) + ': ' + esc(t.chg) + '</div>'; });
+      notes.forEach(function (t) { html += '<div class="note">KR ' + esc(t.kr) + ' ' + esc(t.chgK || 'geändert') + ' <button type="button" class="btn-sm" data-hist="' + esc(t.id) + '">Verlauf</button></div>'; });
       ts.forEach(function (t) {
         html += '<div class="line"><span>KR ' + esc(t.kr) + badges(t) + ' · ' + Util.DAYS[t.day].slice(0, 2) + ' · <b style="color:' +
           (t.closed ? 'var(--dim)' : t.done ? 'var(--green)' : 'var(--orange)') + '">' + esc(stOf(t)) + '</b>' +
