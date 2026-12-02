@@ -360,28 +360,80 @@
     setTimeout(done, 60000);
   };
 
-  // ---------- Übersicht: alle zuletzt neuen/verschobenen/geänderten KR an einer Stelle ----------
+  // ---------- Übersicht: drei Reiter (letzte Änderungen / ganze KR-Liste / Verlauf aller je verschobenen KR) ----------
+  var chgMode = 'changes';
   function freshList(state) {
     return Object.keys(state.tasksAll).map(function (id) { return Object.assign({ id: id }, state.tasksAll[id]); })
       .filter(function (t) { return t.chg && Date.now() - t.chgAt < 864e5; })
       .sort(function (a, b) { return b.chgAt - a.chgAt; });
   }
-  function renderChgOverview() {
-    var list = freshList(Store.get());
-    $('chgCnt').hidden = !list.length; $('chgCnt').textContent = list.length || '';
-    if (!$('chgModal').hidden) {
-      $('chgList').innerHTML = list.length ? list.map(function (t) {
-        return '<div class="hist-row" data-hist="' + esc(t.id) + '"><b>' + esc(krLabel(t)) + '</b> <span class="badge chg">' + esc(t.chgK || 'geändert') + '</span>' +
-          '<div class="hist-row-chg">' + esc(t.chg) + '</div><small>' + esc(Util.time(t.chgAt)) + '</small></div>';
-      }).join('') : '<div class="empty">Nichts Neues in den letzten 24 Stunden.</div>';
-      $('chgPrint').innerHTML = '<h2>Übersicht: neu, verschoben, geändert</h2><table><thead><tr><th>KR</th><th>Art</th><th>Änderung</th><th>Zeit</th></tr></thead><tbody>' +
-        list.map(function (t) { return '<tr><td>' + esc(krLabel(t)) + '</td><td>' + esc(t.chgK || 'geändert') + '</td><td>' + esc(t.chg) + '</td><td>' + esc(Util.time(t.chgAt)) + '</td></tr>'; }).join('') +
-        '</tbody></table><div class="hist-print-foot">Gedruckt am ' + esc(new Date().toLocaleString('de-DE')) + ' · DEUKRO26</div>';
-      $('chgPrintBtn').hidden = !list.length;
+  // Zählt, wie oft eine KR wirklich den Tag gewechselt hat (verschoben) bzw. nur andere Felder (geändert)
+  function histCounts(nodes) {
+    var moves = 0, chgs = 0;
+    for (var i = 1; i < nodes.length; i++) {
+      if (nodes[i - 1].week !== nodes[i].week || nodes[i - 1].day !== nodes[i].day) moves++; else chgs++;
     }
+    return { moves: moves, chgs: chgs };
   }
-  $('chgOpen').onclick = function () { $('chgModal').hidden = false; renderChgOverview(); };
+  function histList(state) {
+    return Object.keys(state.tasksAll).map(function (id) { return Object.assign({ id: id }, state.tasksAll[id]); })
+      .filter(function (t) { return (t.hist || []).length; })
+      .map(function (t) { t._c = histCounts(histNodes(t)); return t; })
+      .sort(function (a, b) { return (b.chgAt || 0) - (a.chgAt || 0); });
+  }
+  function allList(state) {
+    return weekTasks(state).slice().sort(function (a, b) { return a.week < b.week ? -1 : a.week > b.week ? 1 : a.day - b.day; });
+  }
+  function chgCls(t) { return t.chgK === 'verschoben' ? 'hist-mov' : t.chgK === 'geändert' ? 'hist-chg' : 'hist-neu'; }
+  function rowsFor(mode, state) {
+    if (mode === 'hist') return histList(state);
+    if (mode === 'all') return allList(state);
+    return freshList(state);
+  }
+  function rowHtml(t, mode) {
+    if (mode === 'hist') {
+      var cnt = [t._c.moves ? t._c.moves + '× verschoben' : '', t._c.chgs ? t._c.chgs + '× geändert' : ''].filter(Boolean).join(', ') || '1× geändert';
+      return '<div class="hist-row" data-hist="' + esc(t.id) + '"><b>' + esc(krLabel(t)) + '</b> <span class="badge">' + esc(cnt) + '</span>' +
+        '<div class="hist-row-chg">zuletzt: ' + esc(t.chg || '–') + '</div><small>' + esc(t.chgAt ? Util.time(t.chgAt) : '') + '</small></div>';
+    }
+    if (mode === 'all') {
+      var fresh = t.chg && Date.now() - t.chgAt < 864e5;
+      return '<div class="hist-row' + (fresh ? ' ' + chgCls(t) : '') + '" data-hist="' + esc(t.id) + '"><b>' + esc(krLabel(t)) + '</b> ' +
+        '<span class="badge">' + esc(dayShort(t.week, t.day)) + '</span> <span class="badge">' + esc(t.pos ? posText(t.hall, t.pos) : t.from ? 'Halle ' + t.from : '–') + '</span> ' +
+        '<span class="badge">' + esc(t.closed ? 'abgeschlossen' : t.done ? 'bereit' : 'nicht bereit') + '</span>' +
+        (fresh ? '<div class="hist-row-chg">' + esc(t.chgK) + ': ' + esc(t.chg) + '</div>' : '') + '</div>';
+    }
+    return '<div class="hist-row ' + chgCls(t) + '" data-hist="' + esc(t.id) + '"><b>' + esc(krLabel(t)) + '</b> <span class="badge chg">' + esc(t.chgK || 'geändert') + '</span>' +
+      '<div class="hist-row-chg">' + esc(t.chg) + '</div><small>' + esc(Util.time(t.chgAt)) + '</small></div>';
+  }
+  function printRow(t, mode) {
+    if (mode === 'hist') {
+      var cnt = [t._c.moves ? t._c.moves + '× verschoben' : '', t._c.chgs ? t._c.chgs + '× geändert' : ''].filter(Boolean).join(', ') || '1× geändert';
+      return '<tr><td>' + esc(krLabel(t)) + '</td><td>' + esc(cnt) + '</td><td>' + esc(t.chg || '–') + '</td><td>' + esc(t.chgAt ? Util.time(t.chgAt) : '–') + '</td></tr>';
+    }
+    if (mode === 'all') {
+      return '<tr><td>' + esc(krLabel(t)) + '</td><td>' + esc(dayShort(t.week, t.day)) + ' (' + esc(kwText(t.week)) + ')</td><td>' + esc(t.pos ? posText(t.hall, t.pos) : t.from ? 'Halle ' + t.from : '–') +
+        '</td><td>' + esc(t.closed ? 'abgeschlossen' : t.done ? 'bereit' : 'nicht bereit') + '</td><td>' + esc(t.chg ? (t.chgK + ': ' + t.chg) : '–') + '</td></tr>';
+    }
+    return '<tr><td>' + esc(krLabel(t)) + '</td><td>' + esc(t.chgK || 'geändert') + '</td><td>' + esc(t.chg) + '</td><td>' + esc(Util.time(t.chgAt)) + '</td></tr>';
+  }
+  var CHG_HEAD = { changes: ['KR', 'Art', 'Änderung', 'Zeit'], all: ['KR', 'Tag', 'Position', 'Status', 'Änderung'], hist: ['KR', 'Verschiebungen', 'Zuletzt', 'Zeit'] };
+  var CHG_TITLE = { changes: 'Übersicht: neu, verschoben, geändert (24 Std.)', all: 'KR-Liste (alle)', hist: 'Verlauf-Übersicht: alle je verschobenen/geänderten KR' };
+  var CHG_EMPTY = { changes: 'Nichts Neues in den letzten 24 Stunden.', all: 'Keine KR gefunden.', hist: 'Noch keine aufgezeichneten Verschiebungen.' };
+  function renderChgOverview() {
+    var state = Store.get(), freshN = freshList(state).length;
+    $('chgCnt').hidden = !freshN; $('chgCnt').textContent = freshN || '';
+    if ($('chgModal').hidden) return;
+    Array.prototype.forEach.call($('chgTabs').querySelectorAll('button'), function (b) { b.classList.toggle('sel', b.dataset.mode === chgMode); });
+    var list = rowsFor(chgMode, state);
+    $('chgList').innerHTML = list.length ? list.map(function (t) { return rowHtml(t, chgMode); }).join('') : '<div class="empty">' + CHG_EMPTY[chgMode] + '</div>';
+    $('chgPrint').innerHTML = '<h2>' + esc(CHG_TITLE[chgMode]) + '</h2><table><thead><tr>' + CHG_HEAD[chgMode].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      list.map(function (t) { return printRow(t, chgMode); }).join('') + '</tbody></table><div class="hist-print-foot">Gedruckt am ' + esc(new Date().toLocaleString('de-DE')) + ' · DEUKRO26</div>';
+    $('chgPrintBtn').hidden = !list.length;
+  }
+  $('chgOpen').onclick = function () { chgMode = 'changes'; $('chgModal').hidden = false; renderChgOverview(); };
   $('chgClose').onclick = function () { $('chgModal').hidden = true; };
+  $('chgTabs').onclick = function (e) { var b = e.target.closest('button[data-mode]'); if (b) { chgMode = b.dataset.mode; renderChgOverview(); } };
   $('chgList').onclick = function (e) { var b = e.target.closest('[data-hist]'); if (b) { $('chgModal').hidden = true; openHist(b.dataset.hist); } };
   $('chgPrintBtn').onclick = function () {
     document.body.classList.add('print-chg');
@@ -620,6 +672,17 @@
     var q = Store.get().qrs, to = m.to === 'dash' ? 'Dashboard' : m.to === 'all' ? 'alle QR-Besitzer' : (q[m.to] ? q[m.to].name : '?');
     return m.by + ' → ' + to + ': ' + m.text;
   }
+  // MIPP-Import-Meldung übersichtlicher: eine Zeile je KR statt eines langen Fließtexts, farbig nach Art
+  function importFeedHtml(m) {
+    var parts = String(m.text || '').split(' · ');
+    if (parts.length < 2) return esc(m.text);
+    var head = parts[0], rows = parts.slice(1), more = '';
+    if (/^und \d+ weitere$/.test(rows[rows.length - 1])) { more = rows.pop(); }
+    return '<b class="imp-head">' + esc(head) + '</b>' + rows.map(function (r) {
+      var k = r.indexOf(' neu') >= 0 ? 'imp-neu' : r.indexOf(' verschoben') >= 0 ? 'imp-mov' : r.indexOf(' geändert') >= 0 ? 'imp-chg' : '';
+      return '<div class="imp-row ' + k + '">' + esc(r) + '</div>';
+    }).join('') + (more ? '<div class="imp-row imp-more">' + esc(more) + '</div>' : '');
+  }
   function renderMsgs(state) {
     if (Store.isLocked()) return;   // noch keine Daten: nichts vormerken, sonst gelten später alle als neu
     var all = Object.keys(state.msgs).map(function (id) {
@@ -654,7 +717,7 @@
 
     $('msgs').innerHTML = list.length ? list.map(function (m) {
       var pulse = needsAck(m);
-      return '<div class="msg ' + esc(m.type) + (pulse ? ' pulse' : '') + (fresh[m.id] ? ' fresh' : '') + '">' + esc(feedText(m)) +
+      return '<div class="msg ' + esc(m.type) + (pulse ? ' pulse' : '') + (fresh[m.id] ? ' fresh' : '') + '">' + (m.type === 'import' ? importFeedHtml(m) : esc(feedText(m))) +
         '<small>' + Util.time(m.t) + ' · ' + esc(m.by || '') + (m.ack ? ' · ✔ bestätigt von ' + esc(m.ack.by) : '') + ((m.type === 'dm' || m.type === 'chat') && m.reads ? ' · ✔ gelesen von ' + Object.keys(m.reads).map(function (k) { return esc(m.reads[k].by); }).join(', ') : '') + '</small>' +
         '<span class="acts">' + (pulse ? '<button class="btn-sm btn-ok" data-p="d_send" data-ack="' + esc(m.id) + '">Bestätigen</button>' : '') +
         '<button class="btn-sm btn-warn" data-p="d_send" data-delmsg="' + esc(m.id) + '">Löschen</button></span></div>';
