@@ -38,7 +38,7 @@
   </header>
   <main class="cols">
     <section class="col">
-      <div class="col-title orb"><span>KR / Woche</span><span><button class="btn-sm" id="allToggle">Alle KR</button> <button class="btn-sm" data-p="d_plan" id="impOpen">Import</button> <button class="btn-sm" data-p="d_plan" id="planToggle">+ KR</button></span></div>
+      <div class="col-title orb"><span>KR / Woche</span><span><button class="btn-sm" id="allToggle">Alle KR</button> <button class="btn-sm" id="chgOpen">Übersicht<span class="cnt" id="chgCnt" hidden></span></button> <button class="btn-sm" data-p="d_plan" id="impOpen">Import</button> <button class="btn-sm" data-p="d_plan" id="planToggle">+ KR</button></span></div>
       <form class="card plan" id="plan" hidden>
         <div class="kr-in"><span>KR</span><input id="pKr" autocapitalize="characters" placeholder="Nummer" required></div>
         <div class="row">
@@ -244,6 +244,15 @@
     <div id="histFlow" class="hist-flow no-print"></div>
     <div id="histPrint" class="print-only hist-print"></div>
     <button class="btn-main no-print" id="histPrintBtn">Drucken (tintensparend)</button>
+  </div>
+</div>
+<div class="modal" id="chgModal" hidden>
+  <div class="modal-box" style="max-width:720px">
+    <div class="col-title orb no-print"><span>Übersicht: neu, verschoben, geändert</span><button class="btn-sm" id="chgClose">Schließen</button></div>
+    <div class="empty no-print" style="margin-bottom:8px">Alles, was der letzte Import geändert hat (24 Stunden sichtbar). Auf eine Zeile klicken zeigt den grafischen Verlauf dieser KR.</div>
+    <div id="chgList" class="no-print" style="display:grid;gap:6px;max-height:60vh;overflow-y:auto"></div>
+    <div id="chgPrint" class="print-only hist-print"></div>
+    <button class="btn-main no-print" id="chgPrintBtn">Drucken (tintensparend)</button>
   </div>
 </div>
 <div class="toast" id="toast"></div>

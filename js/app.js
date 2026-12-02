@@ -360,6 +360,37 @@
     setTimeout(done, 60000);
   };
 
+  // ---------- Übersicht: alle zuletzt neuen/verschobenen/geänderten KR an einer Stelle ----------
+  function freshList(state) {
+    return Object.keys(state.tasksAll).map(function (id) { return Object.assign({ id: id }, state.tasksAll[id]); })
+      .filter(function (t) { return t.chg && Date.now() - t.chgAt < 864e5; })
+      .sort(function (a, b) { return b.chgAt - a.chgAt; });
+  }
+  function renderChgOverview() {
+    var list = freshList(Store.get());
+    $('chgCnt').hidden = !list.length; $('chgCnt').textContent = list.length || '';
+    if (!$('chgModal').hidden) {
+      $('chgList').innerHTML = list.length ? list.map(function (t) {
+        return '<div class="hist-row" data-hist="' + esc(t.id) + '"><b>' + esc(krLabel(t)) + '</b> <span class="badge chg">' + esc(t.chgK || 'geändert') + '</span>' +
+          '<div class="hist-row-chg">' + esc(t.chg) + '</div><small>' + esc(Util.time(t.chgAt)) + '</small></div>';
+      }).join('') : '<div class="empty">Nichts Neues in den letzten 24 Stunden.</div>';
+      $('chgPrint').innerHTML = '<h2>Übersicht: neu, verschoben, geändert</h2><table><thead><tr><th>KR</th><th>Art</th><th>Änderung</th><th>Zeit</th></tr></thead><tbody>' +
+        list.map(function (t) { return '<tr><td>' + esc(krLabel(t)) + '</td><td>' + esc(t.chgK || 'geändert') + '</td><td>' + esc(t.chg) + '</td><td>' + esc(Util.time(t.chgAt)) + '</td></tr>'; }).join('') +
+        '</tbody></table><div class="hist-print-foot">Gedruckt am ' + esc(new Date().toLocaleString('de-DE')) + ' · DEUKRO26</div>';
+      $('chgPrintBtn').hidden = !list.length;
+    }
+  }
+  $('chgOpen').onclick = function () { $('chgModal').hidden = false; renderChgOverview(); };
+  $('chgClose').onclick = function () { $('chgModal').hidden = true; };
+  $('chgList').onclick = function (e) { var b = e.target.closest('[data-hist]'); if (b) { $('chgModal').hidden = true; openHist(b.dataset.hist); } };
+  $('chgPrintBtn').onclick = function () {
+    document.body.classList.add('print-chg');
+    var done = function () { document.body.classList.remove('print-chg'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+    setTimeout(done, 60000);
+  };
+
   // ---------- Linke Spalte ----------
   // Tage ein-/ausklappen und ausblenden (im Browser gemerkt). Standard: nur der heutige Tag ist offen.
   var DAYS_KEY = 'dekr26_days';
@@ -821,6 +852,7 @@
     $('cUeb').textContent = openUeberIds(state).length || '';
     renderUeber(state);
     $('cProb').textContent = Object.keys(openProb).length ? Object.keys(state.problems).filter(function (id) { return state.problems[id].status === 'offen'; }).length : '';
+    renderChgOverview();
     renderOrders(state);
     renderProbs(state);
     renderRecipients(state);
