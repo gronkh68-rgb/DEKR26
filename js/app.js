@@ -418,6 +418,24 @@
     return '<tr><td>' + esc(krLabel(t)) + '</td><td>' + esc(t.chgK || 'geändert') + '</td><td>' + esc(t.chg) + '</td><td>' + esc(Util.time(t.chgAt)) + '</td></tr>';
   }
   var CHG_HEAD = { changes: ['KR', 'Art', 'Änderung', 'Zeit'], all: ['KR', 'Tag', 'Position', 'Status', 'Änderung'], hist: ['KR', 'Verschiebungen', 'Zuletzt', 'Zeit'] };
+  // Druckliste „Ganze Liste“: nach Tag gruppiert, Datum/KW nur einmal je Tag, je KR nur Nummer und Position (ohne Lieferumfang/Status/Änderung)
+  function renderAllPrint(list) {
+    var byDay = {}, order = [];
+    list.forEach(function (t) {
+      var key = t.week + '-' + t.day;
+      if (!byDay[key]) { byDay[key] = []; order.push(key); }
+      byDay[key].push(t);
+    });
+    var body = order.map(function (key) {
+      var first = byDay[key][0];
+      var items = byDay[key].map(function (t) {
+        return '<span class="chg-print-item">KR ' + esc(t.kr) + (t.pos ? ' · ' + esc(posText(t.hall, t.pos)) : t.from ? ' · Halle ' + esc(t.from) : '') + '</span>';
+      }).join('');
+      return '<div class="chg-print-day"><h3>' + esc(Util.DAYS[first.day]) + ' ' + esc(Util.dayDate(first.week, first.day)) + ' (' + esc(kwText(first.week)) + ')</h3>' +
+        '<div class="chg-print-items">' + items + '</div></div>';
+    }).join('');
+    return '<h2>KR-Liste</h2>' + body + '<div class="hist-print-foot">Gedruckt am ' + esc(new Date().toLocaleString('de-DE')) + ' · DEUKRO26</div>';
+  }
   var CHG_TITLE = { changes: 'Übersicht: neu, verschoben, geändert (24 Std.)', all: 'KR-Liste (alle)', hist: 'Verlauf-Übersicht: alle je verschobenen/geänderten KR' };
   var CHG_EMPTY = { changes: 'Nichts Neues in den letzten 24 Stunden.', all: 'Keine KR gefunden.', hist: 'Noch keine aufgezeichneten Verschiebungen.' };
   function renderChgOverview() {
@@ -427,7 +445,8 @@
     Array.prototype.forEach.call($('chgTabs').querySelectorAll('button'), function (b) { b.classList.toggle('sel', b.dataset.mode === chgMode); });
     var list = rowsFor(chgMode, state);
     $('chgList').innerHTML = list.length ? list.map(function (t) { return rowHtml(t, chgMode); }).join('') : '<div class="empty">' + CHG_EMPTY[chgMode] + '</div>';
-    $('chgPrint').innerHTML = '<h2>' + esc(CHG_TITLE[chgMode]) + '</h2><table><thead><tr>' + CHG_HEAD[chgMode].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    $('chgPrint').innerHTML = chgMode === 'all' ? renderAllPrint(list) :
+      '<h2>' + esc(CHG_TITLE[chgMode]) + '</h2><table><thead><tr>' + CHG_HEAD[chgMode].map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       list.map(function (t) { return printRow(t, chgMode); }).join('') + '</tbody></table><div class="hist-print-foot">Gedruckt am ' + esc(new Date().toLocaleString('de-DE')) + ' · DEUKRO26</div>';
     $('chgPrintBtn').hidden = !list.length;
   }
