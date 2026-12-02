@@ -289,7 +289,7 @@
     var from = t.from ? ' <span class="badge">aus Halle ' + esc(t.from) + '</span>' : '';
     var fresh = t.chg && Date.now() - t.chgAt < 864e5;   // Vermerk 24 Stunden lang
     return from + (t.scope ? ' <span class="badge">' + esc(t.scope) + '</span>' : '') + Countries.badge(t.country || (t.usa ? 'US' : '')) +
-      (fresh ? ' <span class="badge chg" title="' + esc(t.chg) + ' – Verlauf anzeigen" data-hist="' + esc(t.id) + '">' + esc(t.chgK || 'geändert') + (t.chgK === 'verschoben' && t.movedFrom ? ' von ' + esc(t.movedFrom) : '') + '</span>' : '') +
+      (fresh ? ' <span class="badge chg" title="' + esc(t.chg) + ' – Verlauf anzeigen" data-hist="' + esc(t.id) + '">' + esc(t.chgK || 'geändert') + (t.scope ? ' · ' + esc(t.scope) : '') + (t.chgK === 'verschoben' && t.movedFrom ? ' von ' + esc(t.movedFrom) : '') + '</span>' : '') +
       (t.k2 || t.k5 ? ' <span class="badge kis" title="Kisten">' + (t.k2 ? 'K2 ×' + t.k2 : '') + (t.k2 && t.k5 ? ' · ' : '') + (t.k5 ? 'K5 ×' + t.k5 : '') + '</span>' : '') +
       (openProb[t.kr] ? ' <span class="badge prob">Problem</span>' : '');
   }
@@ -334,14 +334,15 @@
       return '<tr><td>' + esc(dayShort(n.week, n.day)) + ' (' + esc(kwText(n.week)) + ')</td><td>' + esc(n.pos ? posText(n.hall, n.pos) : n.from ? 'Halle ' + n.from : '–') +
         '</td><td>' + esc(n.scope || '–') + '</td><td>' + esc(n.usa ? 'USA' : n.country ? Countries.name(n.country) : '–') + '</td><td>' + esc(cap) + '</td></tr>';
     }).join('');
-    return '<h2>KR ' + esc(kr) + ' · Verlauf</h2><table><thead><tr><th>Geplanter Tag</th><th>Position</th><th>Lieferumfang</th><th>Land</th><th>Änderung</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    var scopeNow = nodes[nodes.length - 1].scope;
+    return '<h2>KR ' + esc(kr) + (scopeNow ? ' (' + esc(scopeNow) + ')' : '') + ' · Verlauf</h2><table><thead><tr><th>Geplanter Tag</th><th>Position</th><th>Lieferumfang</th><th>Land</th><th>Änderung</th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '<div class="hist-print-foot">Gedruckt am ' + esc(new Date().toLocaleString('de-DE')) + ' · DEUKRO26</div>';
   }
   function openHist(id) {
     var t = Store.get().tasksAll[id];
     if (!t) return;
     var nodes = histNodes(t);
-    $('histTitle').textContent = 'KR ' + t.kr + ' · Verlauf';
+    $('histTitle').textContent = 'KR ' + t.kr + (t.scope ? ' (' + t.scope + ')' : '') + ' · Verlauf';
     if (nodes.length <= 1) { $('histFlow').innerHTML = '<div class="empty">Kein aufgezeichneter Verlauf (vor dieser Funktion geändert).</div>'; $('histPrintBtn').hidden = true; }
     else { $('histFlow').innerHTML = renderHistFlow(nodes); $('histPrint').innerHTML = renderHistPrint(nodes, t.kr); $('histPrintBtn').hidden = false; }
     $('histModal').hidden = false;
@@ -561,7 +562,7 @@
         (sel.id ? (Store.get().tasks[sel.id] && Store.get().tasks[sel.id].from ? 'Lieferung aus Halle ' + esc(Store.get().tasks[sel.id].from) : 'Eintrag ohne Position') : 'Position ' + esc(Halls.label(sel.hall, sel.pos))) + '</div>';
       var notes = ts.filter(function (t) { return t.chg && Date.now() - t.chgAt < 864e5; });
       if (!ts.length) html += '<div class="empty">Kein Beipack geplant.</div>';
-      notes.forEach(function (t) { html += '<div class="note">KR ' + esc(t.kr) + ' ' + esc(t.chgK || 'geändert') + ' <button type="button" class="btn-sm" data-hist="' + esc(t.id) + '">Verlauf</button></div>'; });
+      notes.forEach(function (t) { html += '<div class="note">KR ' + esc(t.kr) + (t.scope ? ' (' + esc(t.scope) + ')' : '') + ' ' + esc(t.chgK || 'geändert') + ' <button type="button" class="btn-sm" data-hist="' + esc(t.id) + '">Verlauf</button></div>'; });
       ts.forEach(function (t) {
         html += '<div class="line"><span>KR ' + esc(t.kr) + badges(t) + ' · ' + Util.DAYS[t.day].slice(0, 2) + ' · <b style="color:' +
           (t.closed ? 'var(--dim)' : t.done ? 'var(--green)' : 'var(--orange)') + '">' + esc(stOf(t)) + '</b>' +
@@ -1345,13 +1346,15 @@
     try { navigator.clipboard.writeText(t).then(function () { toast('Kurzformat kopiert'); }, function () { $('impShort').select(); }); } catch (e) { $('impShort').select(); }
   };
   // Was genau sich geändert hat, kurz je KR, für die Meldung im Nachrichtenstrom (nicht nur die Zahlen)
+  // „KR 11111“ oder, wenn Maschine/komplett und Schrumpftunnel nebeneinander vorkommen können, „KR 11111 (Schrumpftunnel)“ zur Unterscheidung
+  function krLabel(x) { return 'KR ' + x.kr + (x.scope ? ' (' + x.scope + ')' : ''); }
   function impDetailText(d) {
     var lines = [];
     d.neu.forEach(function (x) {
-      lines.push('KR ' + x.kr + ' neu (' + dayText(x.week, x.day) + (x.pos ? ', ' + posText(x.hallEff, x.pos) : x.from ? ', aus Halle ' + x.from : '') + ')');
+      lines.push(krLabel(x) + ' neu (' + dayText(x.week, x.day) + (x.pos ? ', ' + posText(x.hallEff, x.pos) : x.from ? ', aus Halle ' + x.from : '') + ')');
     });
-    d.moved.forEach(function (x) { lines.push('KR ' + x.kr + ' verschoben: ' + x.chg); });
-    d.chg.forEach(function (x) { lines.push('KR ' + x.kr + ' geändert: ' + x.chg); });
+    d.moved.forEach(function (x) { lines.push(krLabel(x) + ' verschoben: ' + x.chg); });
+    d.chg.forEach(function (x) { lines.push(krLabel(x) + ' geändert: ' + x.chg); });
     var MAX = 8, extra = lines.length - MAX;
     return lines.slice(0, MAX).join(' · ') + (extra > 0 ? ' · und ' + extra + ' weitere' : '');
   }

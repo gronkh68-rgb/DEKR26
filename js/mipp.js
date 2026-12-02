@@ -175,8 +175,9 @@
         }
         if (d < today && (how === 'neu' || how === 'gleich')) { st.past++; return; }
         st[how === 'neu' ? 'neu' : how === 'verschoben' ? 'moved' : how === 'geändert' ? 'chg' : 'same']++;
-        if (how === 'neu') lines.push('KR ' + kr + ' neu (' + dayText(week, day) + (pos ? ', ' + label(hall, pos) : from ? ', aus Halle ' + from : '') + ')');
-        else if (how === 'verschoben' || how === 'geändert') lines.push('KR ' + kr + ' ' + how + ': ' + chg);
+        var krLbl = 'KR ' + kr + (scope ? ' (' + scope + ')' : '');
+        if (how === 'neu') lines.push(krLbl + ' neu (' + dayText(week, day) + (pos ? ', ' + label(hall, pos) : from ? ', aus Halle ' + from : '') + ')');
+        else if (how === 'verschoben' || how === 'geändert') lines.push(krLbl + ' ' + how + ': ' + chg);
         var id = [week, kr.replace(/[^A-Za-z0-9_-]/g, '_'), hall || '0', pos || '0'].join('_') + (shr ? '_S' : ''), cur = tasks[id];
         var t = { week: week, kr: kr, day: day, hall: hall, pos: pos, done: cur ? !!cur.done : !!(ex && ex.some(function (x) { return x.t.done; })) };
         if (scope) t.scope = scope;
