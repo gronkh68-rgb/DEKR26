@@ -86,11 +86,11 @@
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 9cqw;
-    height: 9cqw;
+    width: 7.5cqw;
+    height: 7.5cqw;
     transform: translate(-50%, -50%);
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(255,255,255,.95) 0%, rgba(255,255,255,.55) 25%, rgba(255,255,255,.18) 55%, rgba(255,255,255,0) 72%);
+    background: radial-gradient(circle, rgba(255,255,255,1) 0%, rgba(255,255,255,.92) 22%, rgba(255,255,255,.5) 46%, rgba(255,255,255,.12) 62%, rgba(255,255,255,0) 76%);
     opacity: 0;
   }
 
@@ -109,6 +109,7 @@
     text-shadow: 0 0 .6cqw rgba(255, 255, 255, .35);
     opacity: .6;
     z-index: 1;
+    mix-blend-mode: difference; /* bleibt auf dem hellen Punkt lesbar */
   }
 
   /* Hinweis-UI, nur bei Mausbewegung sichtbar */
@@ -185,12 +186,9 @@
       }
       // Ziffern: immer sichtbar, mit der Figur etwas heller
       d = IDLE + (1 - IDLE) * f;
-      // Nachleuchtende weiche Punkte
-      if (e >= 2.4) {
-        var rise = smooth(2.4, 3.4, e);
-        var decay = e < 3.4 ? 1 : Math.exp(-(e - 3.4) / 2.2);
-        o = 0.4 * rise * decay * (1 - smooth(8.5, 10.4, e));
-      }
+      // Weiche Lichtpunkte: erscheinen mit der Figur, leuchten nach, verblassen
+      if (e < 2.4) o = e < 0.9 ? f : 1;
+      else o = Math.exp(-(e - 2.4) / 2.4) * (1 - smooth(8.4, 10.4, e));
     }
     fig.style.opacity = f;
     for (var i = 0; i < 2; i++) {
