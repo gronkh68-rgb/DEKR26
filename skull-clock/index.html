@@ -107,7 +107,8 @@
     font-variant-numeric: tabular-nums;
     color: #fff;
     text-shadow: 0 0 .6cqw rgba(255, 255, 255, .35);
-    opacity: 0;
+    opacity: .6;
+    z-index: 1;
   }
 
   /* Hinweis-UI, nur bei Mausbewegung sichtbar */
@@ -150,6 +151,7 @@
   var MIN_PAUSE = 15;   // Sekunden Dunkelheit zwischen zwei Auftritten (min)
   var MAX_PAUSE = 90;   // ... (max)
   var FIRST_DELAY = 2;  // erster Auftritt nach dem Start
+  var IDLE = 0.6;       // Helligkeit der Uhrzeit, wenn die Figur dunkel ist
   var CYCLE = 10.6;     // Dauer eines Auftritts in Sekunden
   // --------------------------------------------------------------------
 
@@ -170,7 +172,7 @@
 
   // e = Sekunden seit Beginn des Auftritts (<0 = Ruhe)
   function render(e) {
-    var f = 0, d = 0, o = 0, blur = 0;
+    var f = 0, d = IDLE, o = 0;
     if (e >= 0 && e < CYCLE) {
       // Figur: Flackern -> Halten -> Verblassen
       if (e < 0.9) {
@@ -181,22 +183,18 @@
       } else if (e < 4.4) {
         f = (1 - smooth(2.4, 4.4, e)) * (0.8 + 0.2 * hash(Math.floor(e * 24)));
       }
-      // Ziffern: scharf, solange die Figur da ist, danach in Weichzeichner aufgelöst
-      var dig = e < 0.9 ? f : 1;
-      var melt = smooth(2.4, 4.0, e);
-      d = dig * (1 - melt);
-      blur = melt * 1.6;
+      // Ziffern: immer sichtbar, mit der Figur etwas heller
+      d = IDLE + (1 - IDLE) * f;
       // Nachleuchtende weiche Punkte
       if (e >= 2.4) {
         var rise = smooth(2.4, 3.4, e);
         var decay = e < 3.4 ? 1 : Math.exp(-(e - 3.4) / 2.2);
-        o = 0.9 * rise * decay * (1 - smooth(8.5, 10.4, e));
+        o = 0.4 * rise * decay * (1 - smooth(8.5, 10.4, e));
       }
     }
     fig.style.opacity = f;
     for (var i = 0; i < 2; i++) {
       digits[i].style.opacity = d;
-      digits[i].style.filter = blur > 0.01 ? 'blur(' + blur + 'cqw)' : 'none';
       orbs[i].style.opacity = o;
     }
   }
