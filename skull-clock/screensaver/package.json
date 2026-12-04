@@ -1,0 +1,24 @@
+{
+  "name": "skull-clock-screensaver",
+  "version": "1.0.0",
+  "description": "Skull Clock Bildschirmschoner",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "prepare-app": "node prepare.js",
+    "start": "node prepare.js && electron . --window",
+    "saver": "node prepare.js && electron . /s",
+    "build:win": "node prepare.js && electron-builder --win portable"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "local.skullclock.screensaver",
+    "productName": "SkullClock",
+    "files": ["main.js", "preload.js", "app/**/*"],
+    "win": { "target": "portable", "artifactName": "SkullClock.exe", "signAndEditExecutable": false },
+    "directories": { "output": "dist" }
+  }
+}
