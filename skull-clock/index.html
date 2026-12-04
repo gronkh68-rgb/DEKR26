@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skull Clock</title>
+<style>
+  @font-face {
+    font-family: 'Orbitron';
+    src: url('../fonts/orbitron-700.woff2') format('woff2');
+    font-weight: 700;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Share Tech Mono';
+    src: url('../fonts/share-tech-mono-400.woff2') format('woff2');
+    font-weight: 400;
+    font-display: swap;
+  }
+
+  :root {
+    --bg: #080c12;
+    --cyan: #00cfff;
+    --green: #39ff14;
+    --ratio: 1376 / 768;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    cursor: none;
+  }
+  body.show-ui { cursor: default; }
+
+  /* Szene: Bild im Originalverhältnis, passt sich dem Fenster an */
+  #stage {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: drift 120s ease-in-out infinite alternate; /* Burn-in-Schutz */
+  }
+
+  #scene {
+    position: relative;
+    width: min(100vw, calc(100vh * 1376 / 768));
+    aspect-ratio: var(--ratio);
+    container-type: inline-size;
+  }
+
+  #scene img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+
+  /* Weicher Rand, damit das Bild nahtlos in den dunklen Hintergrund läuft */
+  #scene::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 55%, var(--bg) 100%);
+  }
+
+  /* Augen: Mittelpunkte aus dem Bild (links 530/330, rechts 850/330 bei 1376x768) */
+  .eye {
+    position: absolute;
+    top: 43%;
+    width: 13%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    font-family: 'Orbitron', 'Share Tech Mono', monospace;
+    font-weight: 700;
+    font-size: 5.6cqw;
+    line-height: 1;
+    letter-spacing: 0;
+    font-variant-numeric: tabular-nums;
+    color: var(--cyan);
+    text-shadow:
+      0 0 0.15cqw #fff,
+      0 0 0.8cqw var(--cyan),
+      0 0 2cqw var(--cyan),
+      0 0 4.5cqw rgba(0, 207, 255, .6);
+    z-index: 2;
+    animation: breathe 5s ease-in-out infinite;
+  }
+  #h { left: 38.6%; }
+  #m { left: 61.8%; animation-delay: -.6s; }
+
+  /* Gelegentliches Flackern */
+  #stage.flicker .eye { animation: flicker .45s steps(1) 1, breathe 5s ease-in-out infinite; }
+
+  @keyframes breathe {
+    0%, 100% { opacity: .82; filter: brightness(.9); }
+    50%      { opacity: 1;   filter: brightness(1.15); }
+  }
+  @keyframes flicker {
+    0%   { opacity: 1; }
+    10%  { opacity: .15; }
+    20%  { opacity: .9; }
+    35%  { opacity: .05; }
+    50%  { opacity: 1; }
+    65%  { opacity: .4; }
+    100% { opacity: 1; }
+  }
+  @keyframes drift {
+    0%   { transform: translate(-1.2vw, -1vh); }
+    100% { transform: translate(1.2vw, 1vh); }
+  }
+
+  /* Hinweis-UI, nur bei Mausbewegung sichtbar */
+  #hint {
+    position: fixed;
+    left: 50%;
+    bottom: 3vh;
+    transform: translateX(-50%);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 14px;
+    letter-spacing: .12em;
+    color: var(--green);
+    border: 1px solid rgba(57, 255, 20, .35);
+    border-top: 2px solid var(--green);
+    background: rgba(8, 12, 18, .85);
+    padding: 8px 16px;
+    opacity: 0;
+    transition: opacity .4s;
+    pointer-events: none;
+    z-index: 10;
+  }
+  body.show-ui #hint { opacity: 1; }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <div id="scene">
+      <img src="skull.jpg" alt="" draggable="false">
+      <div class="eye" id="h">00</div>
+      <div class="eye" id="m">00</div>
+    </div>
+  </div>
+  <div id="hint">[ KLICK / F = VOLLBILD ] &nbsp; [ ESC = ENDE ]</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var hEl = document.getElementById('h');
+  var mEl = document.getElementById('m');
+  var stage = document.getElementById('stage');
+  var lastH = '', lastM = '';
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function tick() {
+    var d = new Date();
+    var h = pad(d.getHours());
+    var m = pad(d.getMinutes());
+    if (h !== lastH) { hEl.textContent = h; lastH = h; }
+    if (m !== lastM) {
+      // beim Minutenwechsel (nicht beim ersten Start) flackern die Augen kurz
+      var first = lastM === '';
+      mEl.textContent = m;
+      lastM = m;
+      if (!first) flicker();
+    }
+    setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
+  }
+
+  function flicker() {
+    stage.classList.remove('flicker');
+    void stage.offsetWidth;
+    stage.classList.add('flicker');
+  }
+
+  // Zufälliges Flackern alle 20–60 s
+  (function scheduleFlicker() {
+    setTimeout(function () { flicker(); scheduleFlicker(); }, 20000 + Math.random() * 40000);
+  })();
+
+  // Vollbild
+  function toggleFullscreen() {
+    if (!document.fullscreenElement) {
+      (document.documentElement.requestFullscreen || function () {}).call(document.documentElement);
+    } else {
+      document.exitFullscreen();
+    }
+  }
+  document.addEventListener('click', toggleFullscreen);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+  });
+
+  // Cursor + Hinweis nach 3 s Ruhe ausblenden
+  var uiTimer;
+  function showUi() {
+    document.body.classList.add('show-ui');
+    clearTimeout(uiTimer);
+    uiTimer = setTimeout(function () { document.body.classList.remove('show-ui'); }, 3000);
+  }
+  document.addEventListener('mousemove', showUi);
+  showUi();
+
+  // Bildschirm wach halten (falls unterstützt)
+  if ('wakeLock' in navigator) {
+    var lock = function () { navigator.wakeLock.request('screen').catch(function () {}); };
+    lock();
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') lock();
+    });
+  }
+
+  tick();
+})();
+</script>
+</body>
+</html>
