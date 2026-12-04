@@ -10,7 +10,7 @@ $Dir  = Join-Path $env:LOCALAPPDATA 'SkullClock'
 $Scr  = Join-Path $Dir 'SkullClock.scr'
 $Reg  = 'HKCU:\Control Panel\Desktop'
 
-function Update-Desktop { & rundll32.exe user32.dll,UpdatePerUserSystemParameters 1, True }
+function Update-Desktop { Start-Process -FilePath rundll32.exe -ArgumentList 'user32.dll,UpdatePerUserSystemParameters 1, True' -Wait -WindowStyle Hidden }
 
 if ($env:SC_ACTION -eq 'uninstall') {
     Remove-ItemProperty -Path $Reg -Name 'SCRNSAVE.EXE' -ErrorAction SilentlyContinue
