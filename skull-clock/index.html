@@ -242,8 +242,19 @@
     if (e.key === 'f' || e.key === 'F') toggleFullscreen();
   });
 
-  // Bildschirmschoner-Modus (?saver=1): Cursor und Hinweis aus; Beenden übernimmt das Startskript
+  // Bildschirmschoner-Modus (?saver=1): Cursor und Hinweis aus.
+  // In der Electron-App (window.saver) beendet jede Eingabe den Schoner.
   if (saver) document.body.classList.add('saver');
+  if (saver && window.saver) {
+    var t0 = Date.now(), lx = null, ly = null;
+    document.addEventListener('mousemove', function (e) {
+      if (lx === null) { lx = e.screenX; ly = e.screenY; return; }
+      if (Date.now() - t0 > 800 && (Math.abs(e.screenX - lx) > 8 || Math.abs(e.screenY - ly) > 8)) window.saver.quit();
+    });
+    ['mousedown', 'keydown', 'wheel', 'touchstart'].forEach(function (n) {
+      document.addEventListener(n, function () { if (Date.now() - t0 > 800) window.saver.quit(); });
+    });
+  }
 
   // Cursor + Hinweis nach 3 s Ruhe ausblenden
   var uiTimer;
