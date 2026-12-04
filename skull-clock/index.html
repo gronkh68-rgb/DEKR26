@@ -158,7 +158,7 @@
   // --------------------------------------------------------------------
 
   var params = new URLSearchParams(location.search);
-  var saver = params.has('saver');              // Bildschirmschoner-Modus (Electron)
+  var saver = params.has('saver');              // Bildschirmschoner-Modus (per SkullClock.bat)
   var manual = params.has('manual');            // nur für Tests / GIF-Rendering
   if (manual) document.body.classList.add('manual');
 
@@ -242,18 +242,8 @@
     if (e.key === 'f' || e.key === 'F') toggleFullscreen();
   });
 
-  // Bildschirmschoner: bei Eingabe beenden (kleine Mausbewegungen am Anfang ignorieren)
-  if (saver && window.saver) {
-    document.body.classList.add('saver');
-    var t0 = Date.now(), lx = null, ly = null;
-    document.addEventListener('mousemove', function (e) {
-      if (lx === null) { lx = e.screenX; ly = e.screenY; return; }
-      if (Date.now() - t0 > 800 && (Math.abs(e.screenX - lx) > 8 || Math.abs(e.screenY - ly) > 8)) window.saver.quit();
-    });
-    ['mousedown', 'keydown', 'wheel', 'touchstart'].forEach(function (n) {
-      document.addEventListener(n, function () { if (Date.now() - t0 > 800) window.saver.quit(); });
-    });
-  }
+  // Bildschirmschoner-Modus (?saver=1): Cursor und Hinweis aus; Beenden übernimmt das Startskript
+  if (saver) document.body.classList.add('saver');
 
   // Cursor + Hinweis nach 3 s Ruhe ausblenden
   var uiTimer;
