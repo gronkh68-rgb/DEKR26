@@ -6,22 +6,14 @@
 <title>Skull Clock</title>
 <style>
   @font-face {
-    font-family: 'Orbitron';
-    src: url('../fonts/orbitron-700.woff2') format('woff2');
-    font-weight: 700;
-    font-display: swap;
-  }
-  @font-face {
-    font-family: 'Share Tech Mono';
-    src: url('../fonts/share-tech-mono-400.woff2') format('woff2');
+    font-family: 'Inter';
+    src: url('../fonts/inter-400.woff2') format('woff2');
     font-weight: 400;
     font-display: swap;
   }
 
   :root {
     --bg: #080c12;
-    --cyan: #00cfff;
-    --green: #39ff14;
     --ratio: 1376 / 768;
   }
 
@@ -79,18 +71,14 @@
     width: 13%;
     transform: translate(-50%, -50%);
     text-align: center;
-    font-family: 'Orbitron', 'Share Tech Mono', monospace;
-    font-weight: 700;
-    font-size: 5.6cqw;
+    font-family: 'Inter', 'Helvetica Neue', Arial, sans-serif;
+    font-weight: 400;
+    font-size: 6.4cqw;
     line-height: 1;
     letter-spacing: 0;
     font-variant-numeric: tabular-nums;
-    color: var(--cyan);
-    text-shadow:
-      0 0 0.15cqw #fff,
-      0 0 0.8cqw var(--cyan),
-      0 0 2cqw var(--cyan),
-      0 0 4.5cqw rgba(0, 207, 255, .6);
+    color: #fff;
+    text-shadow: 0 0 .6cqw rgba(255, 255, 255, .35);
     z-index: 2;
     animation: breathe 5s ease-in-out infinite;
   }
@@ -101,8 +89,8 @@
   #stage.flicker .eye { animation: flicker .45s steps(1) 1, breathe 5s ease-in-out infinite; }
 
   @keyframes breathe {
-    0%, 100% { opacity: .82; filter: brightness(.9); }
-    50%      { opacity: 1;   filter: brightness(1.15); }
+    0%, 100% { opacity: .85; }
+    50%      { opacity: 1; }
   }
   @keyframes flicker {
     0%   { opacity: 1; }
@@ -124,12 +112,11 @@
     left: 50%;
     bottom: 3vh;
     transform: translateX(-50%);
-    font-family: 'Share Tech Mono', monospace;
+    font-family: 'Inter', Arial, sans-serif;
     font-size: 14px;
-    letter-spacing: .12em;
-    color: var(--green);
-    border: 1px solid rgba(57, 255, 20, .35);
-    border-top: 2px solid var(--green);
+    letter-spacing: .05em;
+    color: #ccc;
+    border: 1px solid rgba(255, 255, 255, .2);
     background: rgba(8, 12, 18, .85);
     padding: 8px 16px;
     opacity: 0;
@@ -148,7 +135,7 @@
       <div class="eye" id="m">00</div>
     </div>
   </div>
-  <div id="hint">[ KLICK / F = VOLLBILD ] &nbsp; [ ESC = ENDE ]</div>
+  <div id="hint">Klick / F: Vollbild · Esc: Beenden</div>
 
 <script>
 (function () {
