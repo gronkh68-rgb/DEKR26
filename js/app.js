@@ -1764,6 +1764,7 @@
     cardId = id; cardKind = 'acc';
     $('cardBox').innerHTML = cardHtml(Object.assign({ id: id }, q));
     $('cardModal').hidden = false;
+    $('cardHint').textContent = 'Im Druckdialog „Hintergrundgrafiken“ einschalten. Die Karte wird 105 mm breit (A6) gedruckt, bei A6-Papier füllt sie die Seite, bei A4 steht sie oben mittig.';
   }
   // Druckbare Karte eines Status-QR: dieselbe Druckvorrichtung wie bei Accountkarten, ohne KR-Angabe
   // (der gedruckte Code bleibt unverändert, auch wenn die Zuordnung später neu gesetzt wird).
@@ -1771,7 +1772,7 @@
     var qr = qrcode(0, 'M');
     qr.addData(StatusQr.url(q.id));
     qr.make();
-    return '<div class="pcard' + ($('cardDark').checked ? '' : ' light') + '">' +
+    return '<div class="pcard sqr' + ($('cardDark').checked ? '' : ' light') + '">' +
       '<svg class="pc-frame" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true"><polygon points="1,1 88,1 99,12 99,139 12,139 1,128" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>' +
       '<div class="pc-top"><b>DEUKRO26</b><span>STATUS-QR</span></div>' +
       '<div class="pc-hz"></div>' +
@@ -1789,6 +1790,7 @@
     cardId = id; cardKind = 'sqr';
     $('cardBox').innerHTML = sqrCardHtml(Object.assign({ id: id }, q));
     $('cardModal').hidden = false;
+    $('cardHint').textContent = 'Im Druckdialog „Hintergrundgrafiken“ einschalten. Die Karte wird 100×100 mm gedruckt – passend auf die Holzplatte.';
   }
   $('qrGrid').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-card]');
