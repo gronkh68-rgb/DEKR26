@@ -193,8 +193,10 @@
         } else if (e && e.chg) { t.chg = e.chg; t.chgK = e.chgK; t.chgAt = e.chgAt; if (e.movedFrom) t.movedFrom = e.movedFrom; }
         if (hist2.length) t.hist = hist2;
         var src = cur || e;
+        if (src && src.k1) t.k1 = src.k1;
         if (src && src.k2) t.k2 = src.k2;
         if (src && src.k5) t.k5 = src.k5;
+        if (src && src.kf) t.kf = src.kf;
         if (src && src.closed) { t.done = true; t.closed = true; t.closedAt = src.closedAt; t.closedBy = src.closedBy; }
         if (ex) ex.forEach(function (x) { if (x.id !== id) ops['tasks/' + x.id] = null; });
         ops['tasks/' + id] = t;

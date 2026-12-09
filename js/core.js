@@ -654,6 +654,8 @@ window.Store = (function () {
     raw: function (path, opts) { return api(path, opts); },
     deviceInfo: deviceInfo,
     isLocked: function () { return locked; },
+    // Erste vollständige Antwort da (lokal oder vom Server) – fürs Boot-Overlay (js/boot.js)
+    ready: function () { return loaded; },
     isLoaded: function () { return loaded; },
     isRequested: function () { return requested; },
     requestedSince: function () { return requestedAt; },
@@ -661,7 +663,7 @@ window.Store = (function () {
     beatAge: function () { return Date.now() - lastBeat; },
     requestAccess: requestAccess,
     setSetting: function (k, v) { return one('settings', k, v); },
-    // Kisten je KR (K2/K5): Zähler am Eintrag der KR. field 'k2' | 'k5', delta +1/-1, nie unter 0.
+    // Kisten je KR (K1/K2/K5/Flach): Zähler am Eintrag der KR. field 'k1'|'k2'|'k5'|'kf', delta +1/-1, nie unter 0.
     // Die Änderung geht als Server-Zähler raus, so können mehrere Handys gleichzeitig zählen.
     addTaskKisten: function (taskId, field, delta) {
       if (!remote) { loadLocal(); raw = state; }

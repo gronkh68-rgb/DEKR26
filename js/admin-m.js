@@ -3,11 +3,11 @@
 window.AdminM = (function () {
   'use strict';
   var esc = Util.esc;
-  var PERM_LABELS = [['report', 'Beipack melden'], ['order', 'Podest bestellen'], ['kisten', 'Kisten K2/K5'], ['podest', 'Bestellungen bearbeiten'],
+  var PERM_LABELS = [['report', 'Beipack melden'], ['order', 'Podest bestellen'], ['kisten', 'Kisten K1/K2/K5/Flach'], ['podest', 'Bestellungen bearbeiten'],
     ['solve', 'Probleme lösen'], ['status', 'Bereit/Nicht bereit'], ['dash', 'Mobiles Dashboard'], ['ueber', 'Überspielen'], ['hall27', 'KR aus Halle 27']].concat(Account.DPERMS);
   var PRESETS = [
     ['standard', 'Standard (melden + bestellen)', '', { report: 1, order: 1 }],
-    ['kisten', 'Kisten K2/K5 eintragen', '', { report: 1, kisten: 1 }],
+    ['kisten', 'Kisten K1/K2/K5/Flach eintragen', '', { report: 1, kisten: 1 }],
     ['podest', 'Podest-Empfänger', 'Podest-Empfänger', { podest: 1, order: 1 }],
     ['elektriker', 'Elektriker', 'Elektriker', { report: 1, status: 1 }],
     ['ueber', 'Anfrage Überspielen', '', { report: 1, ueber: 1 }],

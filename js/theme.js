@@ -384,8 +384,8 @@
     clearScan();
     var mapEl = $('map'), rect = mapEl.querySelector('g[data-pos="' + id + '"] rect'); if (!rect) return;
     var r = rect.getBoundingClientRect(), mr = mapEl.getBoundingClientRect();
-    var tasks = window.Store ? Store.get().tasks : {}, k2 = 0, k5 = 0, krs = [], n = 0;
-    Object.keys(tasks).forEach(function (t) { var x = tasks[t]; if (x.pos === id) { krs.push('KR ' + x.kr); k2 += +x.k2 || 0; k5 += +x.k5 || 0; n++; } });
+    var tasks = window.Store ? Store.get().tasks : {}, k1 = 0, k2 = 0, k5 = 0, kf = 0, krs = [], n = 0;
+    Object.keys(tasks).forEach(function (t) { var x = tasks[t]; if (x.pos === id) { krs.push('KR ' + x.kr); k1 += +x.k1 || 0; k2 += +x.k2 || 0; k5 += +x.k5 || 0; kf += +x.kf || 0; n++; } });
     var line = document.querySelector('#detail .line > span:first-child');
     var info = (line ? line.textContent.replace(/\s+/g, ' ').trim() : '') || krs.join(', ') || id;
     var d = document.createElement('div'); d.id = 'scanFx'; d.setAttribute('aria-hidden', 'true');
@@ -396,7 +396,7 @@
       '<i class="sf-ring" style="left:' + cxp + 'px;top:' + cyp + 'px"></i>' +
       '<i class="sf-lead" style="left:' + cxp + 'px;top:' + cyp + 'px;width:' + Math.sqrt(dx * dx + dy * dy) + 'px;transform:rotate(' + Math.atan2(dy, dx) + 'rad)"></i>' +
       '<div class="sf-holo" style="left:' + lx + 'px;top:' + ly + 'px;width:' + lw + 'px"><b>' + Util.esc(info) + '</b>' +
-      (n > 1 ? '<br>' + n + ' KR an dieser Position' : '') + ((k2 || k5) ? '<br>Kisten: K2 ' + k2 + ' · K5 ' + k5 : '') + '</div>';
+      (n > 1 ? '<br>' + n + ' KR an dieser Position' : '') + ((k1 || k2 || k5 || kf) ? '<br>Kisten: ' + [k1 ? 'K1 ' + k1 : '', k2 ? 'K2 ' + k2 : '', k5 ? 'K5 ' + k5 : '', kf ? 'Flach ' + kf : ''].filter(Boolean).join(' · ') : '') + '</div>';
     document.body.appendChild(d); scanEl = d;
     var beam = d.querySelector('.sf-beam');
     if (beam.animate) beam.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(' + (cyp - mr.top) + 'px)', opacity: 1, offset: .85 }, { transform: 'translateY(' + (cyp - mr.top) + 'px)', opacity: 0 }], { duration: 650, easing: 'ease-out', fill: 'forwards' });

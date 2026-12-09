@@ -184,7 +184,8 @@ body.cp-alert .top h1 { color: #fff !important; animation: none; }
 .segs { display: inline-flex; gap: 2px; margin-right: 8px; vertical-align: middle; }
 .segs i { width: 6px; height: 12px; background: #10131c; border: 1px solid #2a2d12; transform: skewX(-18deg); }
 .segs i.on { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 6px rgba(var(--acc-rgb), .8); animation: segIn .4s backwards; }
-.segs i.on.all { background: var(--green); border-color: var(--green); box-shadow: 0 0 6px rgba(45,255,179,.8); }
+/* bereit (cyan, s.o.) vs. abgeschlossen (grün) – Unterscheidung im Fortschrittsbalken */
+.segs i.on.closed, .segs i.on.all { background: var(--green); border-color: var(--green); box-shadow: 0 0 6px rgba(45,255,179,.8); }
 .day.today .segs i { border-color: rgba(0,0,0,.45); background: rgba(0,0,0,.18); } .day.today .segs i.on { background: #000; box-shadow: none; }
 @keyframes segIn { from { opacity: 0; transform: skewX(-18deg) scaleY(0); } }
 /* 8 Stärkerer Glitch an Knöpfen: farbige Schnitte laufen als Überlagerung über den Knopf (der Knopf selbst bleibt klickbar) */

@@ -100,8 +100,10 @@
     } else if (prev && prev.chg) { t.chg = prev.chg; t.chgK = prev.chgK; t.chgAt = prev.chgAt; if (prev.movedFrom) t.movedFrom = prev.movedFrom; }
     if (carryHist.length) t.hist = carryHist;
     var src = cur || prev;   // „abgeschlossen" und Kisten bleiben bei erneutem Planen/Import erhalten
+    if (src && src.k1) t.k1 = src.k1;
     if (src && src.k2) t.k2 = src.k2;
     if (src && src.k5) t.k5 = src.k5;
+    if (src && src.kf) t.kf = src.kf;
     if (src && src.closed) { t.done = true; t.closed = true; t.closedAt = src.closedAt; t.closedBy = src.closedBy; }
     ops.push({ coll: 'tasks', id: id, val: t });
     return ops;
@@ -309,7 +311,7 @@
     if (t.scope) arr.push('<span class="badge">' + esc(t.scope) + '</span>');
     var cb = Countries.badge(t.country || (t.usa ? 'US' : '')); if (cb) arr.push(cb);
     if (fresh) arr.push('<span class="badge chg" title="' + esc(t.chg) + ' – Verlauf anzeigen" data-hist="' + esc(t.id) + '">' + esc(t.chgK || 'geändert') + (t.scope ? ' · ' + esc(t.scope) : '') + (t.chgK === 'verschoben' && t.movedFrom ? ' von ' + esc(t.movedFrom) : '') + '</span>');
-    if (t.k2 || t.k5) arr.push('<span class="badge kis" title="Kisten">' + (t.k2 ? 'K2 ×' + t.k2 : '') + (t.k2 && t.k5 ? ' · ' : '') + (t.k5 ? 'K5 ×' + t.k5 : '') + '</span>');
+    if (t.k1 || t.k2 || t.k5 || t.kf) arr.push('<span class="badge kis" title="Kisten">' + kistenBadgeText(t) + '</span>');
     if (openProb[t.kr]) arr.push('<span class="badge prob">Problem</span>');
     // A7: Position liegt auf einer Zeile, die das Hallenraster nicht kennt (z. B. nach Umbau oder Importfehler)
     try {
@@ -637,15 +639,38 @@
 
   // Kisten pro Tag (am Handy eingetragen): kleine Anzeige am Tageskopf
   function kistenTag(dt) {
-    var k2 = 0, k5 = 0;
-    dt.forEach(function (t) { k2 += +t.k2 || 0; k5 += +t.k5 || 0; });
-    return (k2 || k5) ? '<small class="kis" title="Kisten gesamt an diesem Tag">K2 ' + k2 + ' · K5 ' + k5 + '</small> ' : '';
+    var k1 = 0, k2 = 0, k5 = 0, kf = 0;
+    dt.forEach(function (t) { k1 += +t.k1 || 0; k2 += +t.k2 || 0; k5 += +t.k5 || 0; kf += +t.kf || 0; });
+    return (k1 || k2 || k5 || kf) ? '<small class="kis" title="Kisten gesamt an diesem Tag">' + kistenText(k1, k2, k5, kf) + '</small> ' : '';
   }
-  // Segment-Balken neben der Tageszahl (nur im Cyber-Design sichtbar)
-  function segHtml(done, total) {
+  // Baut den "K1 ×2 · K2 ×1 · ..."-Text für Kisten-Badges/Summen (Kisten: K1/K2/K5/Flach)
+  function kistenText(k1, k2, k5, kf) {
+    var parts = [];
+    if (k1) parts.push('K1 ' + k1);
+    if (k2) parts.push('K2 ' + k2);
+    if (k5) parts.push('K5 ' + k5);
+    if (kf) parts.push('Flach ' + kf);
+    return parts.join(' · ');
+  }
+  function kistenBadgeText(t) {
+    var parts = [];
+    if (t.k1) parts.push('K1 ×' + t.k1);
+    if (t.k2) parts.push('K2 ×' + t.k2);
+    if (t.k5) parts.push('K5 ×' + t.k5);
+    if (t.kf) parts.push('Flach ×' + t.kf);
+    return parts.join(' · ');
+  }
+  // Segment-Balken neben der Tageszahl (nur im Cyber-Design sichtbar): zweifarbig – cyan „bereit", grün „abgeschlossen"
+  function segHtml(done, closed, total) {
     if (!total) return '';
-    var n = Math.min(total, 12), f = Math.round(done / total * n), h = '';
-    for (var i = 0; i < n; i++) h += '<i' + (i < f ? ' class="on' + (f === n ? ' all' : '') + '" style="animation-delay:' + (i * 45) + 'ms"' : '') + '></i>';
+    var n = Math.min(total, 12);
+    var fDone = Math.round(done / total * n), fClosed = Math.min(Math.round(closed / total * n), fDone);
+    var h = '';
+    for (var i = 0; i < n; i++) {
+      if (i < fClosed) h += '<i class="on closed" style="animation-delay:' + (i * 45) + 'ms"></i>';
+      else if (i < fDone) h += '<i class="on" style="animation-delay:' + (i * 45) + 'ms"></i>';
+      else h += '<i></i>';
+    }
     return '<span class="segs" aria-hidden="true">' + h + '</span>';
   }
   function renderWeek(tasks) {
@@ -662,7 +687,7 @@
     for (var d = 1; d <= 5; d++) {
       if (dayPrefs.hidden[d]) continue;
       var dt = tasks.filter(function (t) { return t.day === d; });
-      var done = dt.filter(function (t) { return t.done; }).length;
+      var done = dt.filter(function (t) { return t.done; }).length, closed = dt.filter(function (t) { return t.closed; }).length;
       var groups = {}, order = [];
       dt.forEach(function (t) {
         if (!groups[t.kr]) { groups[t.kr] = []; order.push(t.kr); }
@@ -672,7 +697,7 @@
       var open = isOpen(d);
       html += '<div class="day' + (isToday ? ' today' : '') + '">' +
         '<div class="day-h orb" data-day="' + d + '"><span>' + (open ? '▾ ' : '▸ ') + Util.DAYS[d] + ' ' + Util.dayDate(viewWeek, d) + (isToday ? ' · heute' : '') +
-        '</span><span class="cnt">' + kistenTag(dt) + segHtml(done, dt.length) + done + '/' + dt.length + '</span></div>';
+        '</span><span class="cnt">' + kistenTag(dt) + segHtml(done, closed, dt.length) + done + '/' + dt.length + '</span></div>';
       if (!open) { html += '</div>'; continue; }
       if (!order.length) html += '<div class="empty">– keine KR –</div>';
       html += krCards(dt);
@@ -807,6 +832,8 @@
       return '<div class="imp-row ' + k + '">' + esc(r) + '</div>';
     }).join('') + (more ? '<div class="imp-row imp-more">' + esc(more) + '</div>' : '');
   }
+  // Nachrichten, Podest-Bestellungen, Überspielen und Probleme laufen gemeinsam in einem Strom (Reiter vereint);
+  // offene/unbestätigte Einträge stehen immer oben, der Rest sortiert nach Zeit.
   function renderMsgs(state) {
     if (Store.isLocked()) return;   // noch keine Daten: nichts vormerken, sonst gelten später alle als neu
     var all = Object.keys(state.msgs).map(function (id) {
@@ -816,12 +843,11 @@
     // Unbestätigte „fertig"-Meldungen stehen immer oben und pulsieren grün
     var needsAck = function (m) { return (m.type === 'done' || m.type === 'problem') && !m.ack; };
     var unack = all.filter(needsAck);
-    var list = unack.concat(all.filter(function (m) { return !needsAck(m); }).slice(0, 70));
-    $('cMsg').textContent = unack.length || '';
+    var msgList = unack.concat(all.filter(function (m) { return !needsAck(m); }).slice(0, 70));
 
     var fresh = {}, focusHall = '';
     if (seen) {
-      list.forEach(function (m) {
+      msgList.forEach(function (m) {
         if (!seen[m.id]) {
           fresh[m.id] = 1;
           if (m.type === 'done' || m.type === 'problem') { toast(m.text); Sound.play(m.type); }
@@ -832,7 +858,7 @@
       });
     }
     seen = seen || {};
-    list.forEach(function (m) { seen[m.id] = 1; });
+    msgList.forEach(function (m) { seen[m.id] = 1; });
     // Neue „Beipack bereit“-Meldung: Karte wechselt in die Halle dieser Position
     if (focusHall) {
       var tk = Object.keys(state.tasks).map(function (id) { return state.tasks[id]; }).filter(function (t) { return t.kr === focusHall && t.hall; })[0];
@@ -840,23 +866,108 @@
       if (ix >= 0 && ix !== hallIdx) { hallIdx = ix; sel = null; renderMap(mapTasks(weekTasks(state))); }
     }
 
-    $('msgs').innerHTML = list.length ? list.map(function (m) {
+    var entries = msgList.map(function (m) {
       var pulse = needsAck(m);
-      return '<div class="msg ' + esc(m.type) + (pulse ? ' pulse' : '') + (fresh[m.id] ? ' fresh' : '') + '">' + (m.type === 'import' ? importFeedHtml(m) : esc(feedText(m))) +
-        '<small>' + Util.time(m.t) + ' · ' + esc(m.by || '') + (m.ack ? ' · ✔ bestätigt von ' + esc(m.ack.by) : '') + ((m.type === 'dm' || m.type === 'chat') && m.reads ? ' · ✔ gelesen von ' + Object.keys(m.reads).map(function (k) { return esc(m.reads[k].by); }).join(', ') : '') + '</small>' +
-        '<span class="acts">' + (pulse ? '<button class="btn-sm btn-ok" data-p="d_send" data-ack="' + esc(m.id) + '">Bestätigen</button>' : '') +
-        '<button class="btn-sm btn-warn" data-p="d_send" data-delmsg="' + esc(m.id) + '">Löschen</button></span></div>';
-    }).join('') : '<div class="empty">Keine Nachrichten.</div>';
+      return { t: m.t, pin: pulse,
+        html: '<div class="msg ' + esc(m.type) + (pulse ? ' pulse' : '') + (fresh[m.id] ? ' fresh' : '') + '">' + (m.type === 'import' ? importFeedHtml(m) : esc(feedText(m))) +
+          '<small>' + Util.time(m.t) + ' · ' + esc(m.by || '') + (m.ack ? ' · ✔ bestätigt von ' + esc(m.ack.by) : '') + ((m.type === 'dm' || m.type === 'chat') && m.reads ? ' · ✔ gelesen von ' + Object.keys(m.reads).map(function (k) { return esc(m.reads[k].by); }).join(', ') : '') + '</small>' +
+          '<span class="acts">' + (pulse ? '<button class="btn-sm btn-ok" data-p="d_send" data-ack="' + esc(m.id) + '">Bestätigen</button>' : '') +
+          '<button class="btn-sm btn-warn" data-p="d_send" data-delmsg="' + esc(m.id) + '">Löschen</button></span></div>'
+      };
+    });
+
+    // ---- Podest-Bestellungen ----
+    var orderIds = Object.keys(state.orders).filter(function (id) { return state.orders[id].kind !== 'ueber'; });
+    if (ordSeen) {
+      orderIds.filter(function (id) { return state.orders[id].status === 'offen'; }).forEach(function (id) {
+        var o = state.orders[id];
+        if (!ordSeen[id] && !(o.func === 'Dashboard' && o.by === Util.getName())) { toast('Neue Podest-Bestellung: ' + o.items.join(', ') + (o.where ? ' · ' + o.where : '')); Sound.play('order'); }
+      });
+    }
+    ordSeen = ordSeen || {};
+    orderIds.forEach(function (id) { ordSeen[id] = 1; });
+    $('cOrd').textContent = openOrderIds(state).length || '';
+    orderIds.sort(function (a, b) { return state.orders[b].t - state.orders[a].t; }).slice(0, 40).forEach(function (id) {
+      var o = state.orders[id], fin = o.status === 'erledigt';
+      entries.push({ t: o.t, pin: !fin,
+        html: '<div class="msg order' + (fin ? '' : ' pulse') + '"><b>Podest: ' + esc(o.items.join(', ')) + '</b><br>' + esc(o.where) +
+          '<small>' + Util.time(o.t) + ' · ' + esc(o.by) + ' · <b>' + esc(o.status) + '</b>' + (o.statusBy ? ' von ' + esc(o.statusBy) : '') + '</small>' +
+          '<span class="acts">' + (fin ? '' : (o.status === 'offen' ? '<button class="btn-sm" data-p="d_orders" data-oid="' + id + '" data-st="angenommen">Annehmen</button>' : '') +
+            '<button class="btn-sm btn-ok" data-p="d_orders" data-oid="' + id + '" data-st="erledigt">Erledigt</button>') +
+          '<button class="btn-sm btn-warn" data-p="d_orders" data-oid="' + id + '" data-st="del">Löschen</button></span></div>'
+      });
+    });
+
+    // ---- Überspielen ----
+    var ueIds = Object.keys(state.orders).filter(function (id) { return state.orders[id].kind === 'ueber'; });
+    if (ueSeen) {
+      ueIds.filter(function (id) { return state.orders[id].status === 'offen'; }).forEach(function (id) {
+        if (!ueSeen[id]) { var o = state.orders[id]; toast('Neue Anfrage Überspielen: ' + o.where + ' (' + o.by + ')'); Sound.play('order'); }
+      });
+    }
+    ueSeen = ueSeen || {};
+    ueIds.forEach(function (id) { ueSeen[id] = 1; });
+    $('cUeb').textContent = openUeberIds(state).length || '';
+    ueIds.sort(function (a, b) { return state.orders[b].t - state.orders[a].t; }).slice(0, 40).forEach(function (id) {
+      var o = state.orders[id], fin = o.status === 'erledigt';
+      entries.push({ t: o.t, pin: !fin,
+        html: '<div class="msg order' + (fin ? '' : ' pulse') + '"><b>Überspielen · ' + esc(o.where) + '</b>' + (o.note ? '<br>' + esc(o.note) : '') +
+          '<small>' + Util.time(o.t) + ' · ' + esc(o.by) + (o.func ? ' (' + esc(o.func) + ')' : '') + ' · <b>' + esc(fin ? 'fertig' : o.status) + '</b>' + (o.statusBy ? ' von ' + esc(o.statusBy) : '') + '</small>' +
+          '<span class="acts">' + (fin ? '' : (o.status === 'offen' ? '<button class="btn-sm" data-p="d_orders" data-oid="' + id + '" data-st="angenommen">Annehmen</button>' : '') +
+            '<button class="btn-sm btn-ok" data-p="d_orders" data-oid="' + id + '" data-st="erledigt">Fertig melden</button>') +
+          '<button class="btn-sm btn-warn" data-p="d_orders" data-oid="' + id + '" data-st="del">Löschen</button></span></div>'
+      });
+    });
+
+    // ---- Probleme ----
+    openProb = {};
+    Object.keys(state.problems).forEach(function (id) { if (state.problems[id].status === 'offen') openProb[state.problems[id].kr] = 1; });
+    $('cProb').textContent = Object.keys(openProb).length ? Object.keys(state.problems).filter(function (id) { return state.problems[id].status === 'offen'; }).length : '';
+    Object.keys(state.problems).sort(function (a, b) { return state.problems[b].t - state.problems[a].t; }).slice(0, 40).forEach(function (id) {
+      var p = state.problems[id], open = p.status === 'offen';
+      entries.push({ t: p.t, pin: open,
+        html: '<div class="msg problem' + (open ? ' pulse' : '') + '"><b>KR ' + esc(p.kr) + (p.where ? ' · ' + esc(p.where) : '') + '</b><br>' + esc(p.text) +
+          '<small>' + Util.time(p.t) + ' · ' + esc(p.by) + (p.func ? ' (' + esc(p.func) + ')' : '') + ' · <b>' + esc(p.status) + '</b>' + (p.solvedBy ? ' von ' + esc(p.solvedBy) : '') + '</small>' +
+          '<span class="acts">' + (open ? '<button class="btn-sm btn-ok" data-p="d_problems" data-pid="' + id + '" data-st="solve">Gelöst</button>' : '') +
+          '<button class="btn-sm btn-warn" data-p="d_problems" data-pid="' + id + '" data-st="del">Löschen</button></span></div>'
+      });
+    });
+
+    entries.sort(function (a, b) { return (b.pin - a.pin) || (b.t - a.t); });
+    $('cMsg').textContent = entries.filter(function (e) { return e.pin; }).length || '';
+    $('msgs').innerHTML = entries.length ? entries.map(function (e) { return e.html; }).join('') : '<div class="empty">Keine Nachrichten.</div>';
   }
   $('msgs').onclick = function (e) {
     var d = e.target.closest('button[data-delmsg]');
     if (d) { Store.setMsg(d.dataset.delmsg, null).catch(function () { toast('Löschen fehlgeschlagen'); }); return; }
     var b = e.target.closest('button[data-ack]');
-    var m = b && Store.get().msgs[b.dataset.ack];
-    if (!m) return;
-    Store.updateMsg(b.dataset.ack, { ack: { by: Util.getName() || 'Deufol', t: Date.now() } })
-      .then(function () { Push.ack(m, Util.getName()); })
-      .catch(function () { toast('Bestätigen fehlgeschlagen'); });
+    if (b) {
+      var m = Store.get().msgs[b.dataset.ack];
+      if (!m) return;
+      Store.updateMsg(b.dataset.ack, { ack: { by: Util.getName() || 'Deufol', t: Date.now() } })
+        .then(function () { Push.ack(m, Util.getName()); })
+        .catch(function () { toast('Bestätigen fehlgeschlagen'); });
+      return;
+    }
+    var ob = e.target.closest('button[data-oid]');
+    if (ob) {
+      var o = Store.get().orders[ob.dataset.oid];
+      if (!o) return;
+      var p = ob.dataset.st === 'del' ? Store.setOrder(ob.dataset.oid, null)
+        : Store.updateOrder(ob.dataset.oid, { status: ob.dataset.st, statusBy: Util.getName() || 'Deufol', statusAt: Date.now() })
+          .then(function () { if (!o.selfDone) Push.orderStatus(o, ob.dataset.st, Util.getName()); });
+      p.catch(function () { toast('Speichern fehlgeschlagen'); });
+      return;
+    }
+    var pb = e.target.closest('button[data-pid]');
+    if (pb) {
+      var pr = Store.get().problems[pb.dataset.pid];
+      if (!pr) return;
+      var p2 = pb.dataset.st === 'del' ? Store.setProblem(pb.dataset.pid, null)
+        : Store.updateProblem(pb.dataset.pid, { status: 'gelöst', solvedBy: Util.getName() || 'Deufol', solvedAt: Date.now() })
+          .then(function () { Push.toQr(pr.qid, 'Problem gelöst', '✔ Problem KR ' + pr.kr + ' gelöst von ' + Util.getName()); });
+      p2.catch(function () { toast('Speichern fehlgeschlagen'); });
+    }
   };
 
   var tab = 'msgs';
@@ -866,65 +977,8 @@
   function openUeberIds(state) {
     return Object.keys(state.orders).filter(function (id) { return state.orders[id].status !== 'erledigt' && state.orders[id].kind === 'ueber'; });
   }
-  var ordSeen = null;
-  function renderOrders(state) {
-    if (Store.isLocked()) return;
-    var openIds = Object.keys(state.orders).filter(function (id) { return state.orders[id].status === 'offen' && state.orders[id].kind !== 'ueber'; });
-    if (ordSeen) {
-      openIds.forEach(function (id) {
-        var o = state.orders[id];
-        if (!ordSeen[id] && !(o.func === 'Dashboard' && o.by === Util.getName())) { toast('Neue Podest-Bestellung: ' + o.items.join(', ') + (o.where ? ' · ' + o.where : '')); Sound.play('order'); }
-      });
-    }
-    ordSeen = ordSeen || {};
-    openIds.forEach(function (id) { ordSeen[id] = 1; });
-    var ids = Object.keys(state.orders).filter(function (id) { return state.orders[id].kind !== 'ueber'; }).sort(function (a, b) { return state.orders[b].t - state.orders[a].t; }).slice(0, 60);
-    ids.sort(function (a, b) { return (state.orders[a].status === 'erledigt') - (state.orders[b].status === 'erledigt'); });
-    $('orders').innerHTML = ids.length ? ids.map(function (id) {
-      var o = state.orders[id], fin = o.status === 'erledigt';
-      return '<div class="item' + (fin ? ' ok' : '') + '"><b>' + esc(o.items.join(', ')) + '</b><span>' + esc(o.where) + '</span>' +
-        '<span class="meta">' + Util.time(o.t) + ' · ' + esc(o.by) + ' · <b>' + esc(o.status) + '</b>' + (o.statusBy ? ' von ' + esc(o.statusBy) : '') + '</span>' +
-        '<span class="acts">' + (fin ? '' : (o.status === 'offen' ? '<button class="btn-sm" data-p="d_orders" data-oid="' + id + '" data-st="angenommen">Annehmen</button>' : '') +
-          '<button class="btn-sm btn-ok" data-p="d_orders" data-oid="' + id + '" data-st="erledigt">Erledigt</button>') +
-        '<button class="btn-sm btn-warn" data-p="d_orders" data-oid="' + id + '" data-st="del">Löschen</button></span></div>';
-    }).join('') : '<div class="empty">Keine Podest-Bestellungen.</div>';
-  }
-  // Anfragen „Überspielen": annehmen, als fertig melden, löschen
-  var ueSeen = null;
-  function renderUeber(state) {
-    if (Store.isLocked()) return;
-    var ids = Object.keys(state.orders).filter(function (id) { return state.orders[id].kind === 'ueber'; });
-    var openIds = ids.filter(function (id) { return state.orders[id].status === 'offen'; });
-    if (ueSeen) {
-      openIds.forEach(function (id) {
-        if (!ueSeen[id]) { var o = state.orders[id]; toast('Neue Anfrage Überspielen: ' + o.where + ' (' + o.by + ')'); Sound.play('order'); }
-      });
-    }
-    ueSeen = ueSeen || {};
-    openIds.forEach(function (id) { ueSeen[id] = 1; });
-    ids.sort(function (x, y) { return state.orders[y].t - state.orders[x].t; });
-    ids = ids.slice(0, 60);
-    ids.sort(function (x, y) { return (state.orders[x].status === 'erledigt') - (state.orders[y].status === 'erledigt'); });
-    $('uebs').innerHTML = ids.length ? ids.map(function (id) {
-      var o = state.orders[id], fin = o.status === 'erledigt';
-      return '<div class="item' + (fin ? ' ok' : '') + '"><b>Überspielen · ' + esc(o.where) + '</b>' + (o.note ? '<span>' + esc(o.note) + '</span>' : '') +
-        '<span class="meta">' + Util.time(o.t) + ' · ' + esc(o.by) + (o.func ? ' (' + esc(o.func) + ')' : '') + ' · <b>' + esc(fin ? 'fertig' : o.status) + '</b>' + (o.statusBy ? ' von ' + esc(o.statusBy) : '') + '</span>' +
-        '<span class="acts">' + (fin ? '' : (o.status === 'offen' ? '<button class="btn-sm" data-p="d_orders" data-oid="' + id + '" data-st="angenommen">Annehmen</button>' : '') +
-          '<button class="btn-sm btn-ok" data-p="d_orders" data-oid="' + id + '" data-st="erledigt">Fertig melden</button>') +
-        '<button class="btn-sm btn-warn" data-p="d_orders" data-oid="' + id + '" data-st="del">Löschen</button></span></div>';
-    }).join('') : '<div class="empty">Keine Anfragen Überspielen.</div>';
-  }
-  function renderProbs(state) {
-    var ids = Object.keys(state.problems).sort(function (a, b) { return state.problems[b].t - state.problems[a].t; }).slice(0, 60);
-    ids.sort(function (a, b) { return (state.problems[a].status !== 'offen') - (state.problems[b].status !== 'offen'); });
-    $('probs').innerHTML = ids.length ? ids.map(function (id) {
-      var p = state.problems[id], open = p.status === 'offen';
-      return '<div class="item ' + (open ? 'prob' : 'ok') + '"><b>KR ' + esc(p.kr) + (p.where ? ' · ' + esc(p.where) : '') + '</b><span>' + esc(p.text) + '</span>' +
-        '<span class="meta">' + Util.time(p.t) + ' · ' + esc(p.by) + (p.func ? ' (' + esc(p.func) + ')' : '') + ' · <b>' + esc(p.status) + '</b>' + (p.solvedBy ? ' von ' + esc(p.solvedBy) : '') + '</span>' +
-        '<span class="acts">' + (open ? '<button class="btn-sm btn-ok" data-p="d_problems" data-pid="' + id + '" data-st="solve">Gelöst</button>' : '') +
-        '<button class="btn-sm btn-warn" data-p="d_problems" data-pid="' + id + '" data-st="del">Löschen</button></span></div>';
-    }).join('') : '<div class="empty">Keine Probleme.</div>';
-  }
+  // Seen-Sets für Bestellungen/Überspielen (Benachrichtigungen bei neuen offenen Einträgen) – gepflegt in renderMsgs()
+  var ordSeen = null, ueSeen = null;
   // ---- Podest vom Dashboard bestellen ----
   var dSel = {}, dAuto = '';
   function renderDOrder(state) {
@@ -1002,25 +1056,6 @@
     var b = e.target.closest('.tab');
     if (b) { tab = b.dataset.tab; renderTabs(); }
   };
-  $('uebs').onclick = function (e) { $('orders').onclick(e); };
-  $('orders').onclick = function (e) {
-    var b = e.target.closest('button[data-oid]');
-    var o = b && Store.get().orders[b.dataset.oid];
-    if (!o) return;
-    var p = b.dataset.st === 'del' ? Store.setOrder(b.dataset.oid, null)
-      : Store.updateOrder(b.dataset.oid, { status: b.dataset.st, statusBy: Util.getName() || 'Deufol', statusAt: Date.now() })
-        .then(function () { if (!o.selfDone) Push.orderStatus(o, b.dataset.st, Util.getName()); });
-    p.catch(function () { toast('Speichern fehlgeschlagen'); });
-  };
-  $('probs').onclick = function (e) {
-    var b = e.target.closest('button[data-pid]');
-    var pr = b && Store.get().problems[b.dataset.pid];
-    if (!pr) return;
-    var p = b.dataset.st === 'del' ? Store.setProblem(b.dataset.pid, null)
-      : Store.updateProblem(b.dataset.pid, { status: 'gelöst', solvedBy: Util.getName() || 'Deufol', solvedAt: Date.now() })
-        .then(function () { Push.toQr(pr.qid, 'Problem gelöst', '✔ Problem KR ' + pr.kr + ' gelöst von ' + Util.getName()); });
-    p.catch(function () { toast('Speichern fehlgeschlagen'); });
-  };
 
   function mapTasks(tasks) {
     return allMode ? tasks : tasks.filter(function (t) { return !dayPrefs.hidden[t.day]; });
@@ -1036,15 +1071,10 @@
     renderAccount(state);
     StatusQr.watch(state);
     renderSqr(state);
+    // openProb wird hier (vor renderWeek/renderMap) gebraucht; Zähler/Listen für Bestellungen/Überspielen/Probleme laufen gemeinsam in renderMsgs() weiter unten
     openProb = {};
     Object.keys(state.problems).forEach(function (id) { if (state.problems[id].status === 'offen') openProb[state.problems[id].kr] = 1; });
-    $('cOrd').textContent = openOrderIds(state).length || '';
-    $('cUeb').textContent = openUeberIds(state).length || '';
-    renderUeber(state);
-    $('cProb').textContent = Object.keys(openProb).length ? Object.keys(state.problems).filter(function (id) { return state.problems[id].status === 'offen'; }).length : '';
     renderChgOverview();
-    renderOrders(state);
-    renderProbs(state);
     renderRecipients(state);
     renderDOrder(state);
     renderTabs();
@@ -1663,12 +1693,12 @@
   // ---------- QR-Codes ----------
   // Der Code enthält nur die ID (?q=...). Name, Funktion und Rechte lassen sich daher jederzeit ändern,
   // ohne dass ausgedruckte Codes ungültig werden.
-  var PERM_LABELS = [['report', 'Beipack melden (bereit/Problem)'], ['order', 'Podest bestellen'], ['kisten', 'Kisten je KR eintragen (K2/K5)'].concat([]),
+  var PERM_LABELS = [['report', 'Beipack melden (bereit/Problem)'], ['order', 'Podest bestellen'], ['kisten', 'Kisten je KR eintragen (K1/K2/K5/Flach)'].concat([]),
     ['podest', 'Bestellungen bearbeiten'], ['solve', 'Probleme lösen'], ['status', 'Bereit/Nicht bereit setzen'],
     ['dash', 'Mobiles Dashboard'], ['ueber', 'Anfrage Überspielen'], ['hall27', 'KR aus Halle 27 anzeigen']].concat(Account.DPERMS);
   var PRESETS = [
     ['standard', 'Standard (melden + bestellen)', '', { report: 1, order: 1 }],
-    ['kisten', 'Kisten K2/K5 eintragen', '', { report: 1, kisten: 1 }],
+    ['kisten', 'Kisten K1/K2/K5/Flach eintragen', '', { report: 1, kisten: 1 }],
     ['podest', 'Podest-Empfänger', 'Podest-Empfänger', { podest: 1, order: 1 }],
     ['elektriker', 'Elektriker', 'Elektriker', { report: 1, status: 1 }],
     ['ueber', 'Anfrage Überspielen', '', { report: 1, ueber: 1 }],

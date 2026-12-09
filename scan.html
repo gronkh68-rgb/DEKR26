@@ -15,13 +15,14 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <script src="js/pwa.js"></script>
 <title>DEUKRO26 · Meldung</title>
-<link rel="stylesheet" href="css/fonts.css?v=3627d4b">
-<link rel="stylesheet" href="css/style.css?v=3627d4b">
-<link rel="stylesheet" href="css/login.css?v=3627d4b">
-<link rel="stylesheet" href="css/cyber.css?v=3627d4b" id="cpCss">
-<script src="js/theme.js?v=3627d4b"></script>
+<link rel="stylesheet" href="css/fonts.css?v=44d1a68">
+<link rel="stylesheet" href="css/style.css?v=44d1a68">
+<link rel="stylesheet" href="css/login.css?v=44d1a68">
+<link rel="stylesheet" href="css/cyber.css?v=44d1a68" id="cpCss">
+<script src="js/theme.js?v=44d1a68"></script>
 </head>
 <body>
+<div id="appBoot"><b>DEUKRO26</b><div class="bb-sub">SYSTEM WIRD GELADEN</div><div class="bb-bar"><i></i></div></div>
 <div class="mobile">
   <h1>DEUKRO26 · Meldung</h1>
   <div class="sub"><b id="whoName"></b> <span class="tag" id="who" hidden></span> <button type="button" class="btn-sm" id="soundBtn" title="Ton bei neuen Meldungen"></button></div>
@@ -36,6 +37,7 @@
       <label>KR-Nummer
         <div class="kr-in"><span>KR</span><input id="kr" list="krlist" autocapitalize="characters" autocomplete="off" placeholder="Nummer"></div>
       </label>
+      <div class="chips" id="beipChips" style="margin:-4px 0 2px"></div>
       <div class="card kr-info" id="krInfo" hidden></div>
       <div class="two" id="bBtns">
         <button type="button" class="btn-ok big" id="bOk">Bereit</button>
@@ -79,18 +81,6 @@
       <button type="button" class="btn-main big" id="uGo">Anfrage senden</button>
     </div>
     <div id="myUeber" style="margin-top:18px"></div>
-  </section>
-
-  <section class="sec" id="v-kisten" hidden>
-    <div class="qr-add" style="align-items:center;margin-bottom:8px">
-      <button type="button" class="btn-sm" id="kWk" data-d="-1">‹</button>
-      <span class="tag" id="kWeek" style="flex:1;text-align:center"></span>
-      <button type="button" class="btn-sm" id="kWk2" data-d="1">›</button>
-    </div>
-    <div id="kDays" class="kdays"></div>
-    <label class="chk" style="margin:0 0 6px"><input type="checkbox" id="kHide"> Abgeschlossene KR ausblenden</label>
-    <div class="empty" id="kHint" style="margin:6px 0 10px">Tag wählen, dann bei jeder KR die Kisten mit + und − eintragen.</div>
-    <div id="kList"></div>
   </section>
 
   <section class="sec" id="v-chat" hidden>
@@ -144,6 +134,7 @@
     <div class="col-title orb"><span id="krActTitle">KR</span><button type="button" class="btn-sm" id="krActClose">Schließen</button></div>
     <div class="empty" id="krActInfo"></div>
     <div class="two" id="krActBtns" style="margin-top:10px"></div>
+    <div id="krActKisten" style="margin-top:10px"></div>
   </div>
 </div>
 <div class="lockcover" id="lockCover" hidden>
@@ -167,20 +158,21 @@
   </div>
 </div>
 <div class="toast" id="toast"></div>
-<script src="js/version.js?v=3627d4b"></script>
-<script src="js/changelog.js?v=3627d4b"></script>
-<script src="js/update.js?v=3627d4b"></script>
-<script src="js/config.js?v=3627d4b"></script>
-<script src="js/halls.js?v=3627d4b"></script>
-<script src="js/core.js?v=3627d4b"></script>
-<script src="js/qrcode.js?v=3627d4b"></script>
-<script src="js/sqr.js?v=3627d4b"></script>
-<script src="js/account.js?v=3627d4b"></script>
-<script src="js/chat.js?v=3627d4b"></script>
-<script src="js/login.js?v=3627d4b"></script>
-<script src="js/countries.js?v=3627d4b"></script>
-<script src="js/countries-edit.js?v=3627d4b"></script>
-<script src="js/admin-m.js?v=3627d4b"></script>
-<script src="js/scan.js?v=3627d4b"></script>
+<script src="js/version.js?v=44d1a68"></script>
+<script src="js/changelog.js?v=44d1a68"></script>
+<script src="js/update.js?v=44d1a68"></script>
+<script src="js/config.js?v=44d1a68"></script>
+<script src="js/halls.js?v=44d1a68"></script>
+<script src="js/core.js?v=44d1a68"></script>
+<script src="js/qrcode.js?v=44d1a68"></script>
+<script src="js/sqr.js?v=44d1a68"></script>
+<script src="js/account.js?v=44d1a68"></script>
+<script src="js/chat.js?v=44d1a68"></script>
+<script src="js/login.js?v=44d1a68"></script>
+<script src="js/countries.js?v=44d1a68"></script>
+<script src="js/countries-edit.js?v=44d1a68"></script>
+<script src="js/admin-m.js?v=44d1a68"></script>
+<script src="js/scan.js?v=44d1a68"></script>
+<script src="js/boot.js?v=44d1a68"></script>
 </body>
 </html>

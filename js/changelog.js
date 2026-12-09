@@ -1,5 +1,13 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.61', d: '09.12.2026', items: [
+    'Ladeanimation beim Start/Neuladen: statt dem ruckeligen Reinpoppen der Oberfläche deckt jetzt ein kurzer Ladebildschirm die Seite ab, bis die ersten Daten da sind.',
+    'Handy: Kisten (jetzt K1/K2/K5/Flach) sind kein eigener Reiter mehr, sondern direkt im KR-Fenster (bei „Diese Woche"/„Alle KR") zusammen mit Bereit/Problem/Abschließen.',
+    'Beipack-Reiter am Handy: Schnellauswahl-Chips für die KR von heute, ein Tipp füllt die Nummer.',
+    'PC-Dashboard: Podest-Bestellungen, Anfragen Überspielen und Probleme laufen jetzt gemeinsam im Reiter „Nachrichten" statt in eigenen Reitern; offene Einträge stehen oben.',
+    'PC-Dashboard: Chat-Reiter vorerst deaktiviert (ungenutzt) – lässt sich bei Bedarf leicht wieder einschalten.',
+    'Fortschrittsbalken am Tageskopf (Cyber-Design) unterscheidet jetzt zwischen „bereit" (cyan) und „abgeschlossen" (grün).'
+  ] },
   { v: '2.60', d: '09.12.2026', items: [
     'Status-QR-Scanseite: Design-/Farb-Umschalter entfernt, dafür ID + KR und eine kurze Terminal-Animation bis „BESTÄTIGT" – danach schließt sich die Seite nach 3 Sekunden von selbst (wo der Browser das zulässt).'
   ] },

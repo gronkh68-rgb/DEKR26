@@ -8,7 +8,9 @@
   var recent = [];
   try { recent = JSON.parse(localStorage.getItem(RECENT_KEY)) || []; } catch (e) { recent = []; }
   var PERM_KEYS = ['report', 'order', 'podest', 'solve', 'status', 'dash', 'ueber', 'kisten'];
-  var VIEWS = ['beipack', 'podest', 'ueber', 'orders', 'problems', 'dash', 'kisten', 'chat', 'admin'];
+  var VIEWS = ['beipack', 'podest', 'ueber', 'orders', 'problems', 'dash', 'admin'];
+  // Kisten je KR: Feld-Schlüssel -> Anzeigename. Wird im KR-Popup (openKrAct) gezählt, kein eigener Reiter mehr.
+  var KISTEN = [['k1', 'K1'], ['k2', 'K2'], ['k5', 'K5'], ['kf', 'Flach']];
 
   // Name, Funktion und Rechte kommen vom QR-Code (?q=ID, im Dashboard gepflegt).
   // n/f/p im Link sind nur Rückfall, falls die Daten nicht aus der Datenbank kommen.
@@ -197,7 +199,7 @@
     $('mmInfo').innerHTML = mmSel && ts.length ? '<div class="col-title orb" style="margin:8px 0 4px">Position ' + esc(Halls.label(hall.id, mmSel)) + '</div>' + ts.map(function (t) {
       // Auch am Handy öffnet der Tippen auf die Zeile direkt das Bereit/Abschließen-Fenster (wie in „Diese Woche"/„Alle KR")
       return '<div class="krrow tappable' + (t.closed ? ' closed' : t.done ? ' ok' : '') + '" data-krid="' + esc(t.id) + '"><span><b>KR ' + esc(t.kr) + '</b>' + (t.scope ? ' <span class="badge">' + esc(t.scope) + '</span>' : '') +
-        (probs[t.kr] ? ' <span class="badge prob">Problem</span>' : '') + (t.k2 || t.k5 ? ' <span class="badge kis">' + (t.k2 ? 'K2 ×' + t.k2 : '') + (t.k2 && t.k5 ? ' · ' : '') + (t.k5 ? 'K5 ×' + t.k5 : '') + '</span>' : '') +
+        (probs[t.kr] ? ' <span class="badge prob">Problem</span>' : '') + (t.k1 || t.k2 || t.k5 || t.kf ? ' <span class="badge kis">' + [t.k1 ? 'K1 ×' + t.k1 : '', t.k2 ? 'K2 ×' + t.k2 : '', t.k5 ? 'K5 ×' + t.k5 : '', t.kf ? 'Flach ×' + t.kf : ''].filter(Boolean).join(' · ') + '</span>' : '') +
         '<small>' + esc(Util.DAYS[t.day] || '') + ' ' + esc(Util.dayDate(t.week, t.day)) + '</small></span><span class="st">' + (t.closed ? 'abgeschlossen' : t.done ? 'bereit' : 'nicht bereit') + '</span></div>';
     }).join('') : '';
   }
@@ -220,56 +222,26 @@
   });
   $('mmFilter').addEventListener('input', function () { mmQ = $('mmFilter').value; mmSel = ''; renderMobMap(Store.get()); });
 
-  // ---------- Kisten je KR (K2 / K5) ----------
-  var kWeek = Util.isoWeek(), kDay = Math.min(5, Math.max(1, Util.todayIdx() || 1));
+  // ---------- Kisten je KR (K1/K2/K5/Flach) – im KR-Popup (openKrAct), kein eigener Reiter mehr ----------
   var kHide = true;   // abgeschlossene KR ausblenden (im Browser gemerkt)
   try { kHide = localStorage.getItem('dekr26_khide') !== '0'; } catch (e) { /* ignorieren */ }
-  // Eine gemeinsame Einstellung für Kisten-Ansicht, Dashboard-Listen und KR-Vorschläge
+  // Eine gemeinsame Einstellung für Dashboard-Listen und KR-Vorschläge
   function setKHide(v) {
     kHide = v;
-    $('kHide').checked = v; $('allHide').checked = v;
+    $('allHide').checked = v;
     try { localStorage.setItem('dekr26_khide', v ? '1' : '0'); } catch (e) { /* ignorieren */ }
     lastKrHtml = '';
     var st = Store.get();
-    fillKrList(st); renderKisten(st); renderAllList(st);
+    fillKrList(st); renderAllList(st);
   }
-  $('kHide').checked = kHide; $('allHide').checked = kHide;
-  $('kHide').onchange = function () { setKHide($('kHide').checked); };
+  $('allHide').checked = kHide;
   $('allHide').onchange = function () { setKHide($('allHide').checked); };
-  function dayTasks(state, week, day) {
-    return Object.keys(state.tasks).map(function (id) { return Object.assign({ id: id }, state.tasks[id]); })
-      .filter(function (t) { return t.week === week && t.day === day && !(kHide && t.closed); })
-      .sort(function (a, b) { return a.kr < b.kr ? -1 : a.kr > b.kr ? 1 : 0; });
-  }
-  function renderKisten(state) {
-    var now = Util.isoWeek();
-    $('kWeek').textContent = 'KW ' + kWeek.split('-W')[1] + (kWeek === now ? ' · diese Woche' : '') + ' · ' + Util.dayDate(kWeek, 1) + '–' + Util.dayDate(kWeek, 5);
-    $('kDays').innerHTML = [1, 2, 3, 4, 5].map(function (d) {
-      var ts = dayTasks(state, kWeek, d), k2 = 0, k5 = 0;
-      ts.forEach(function (t) { k2 += +t.k2 || 0; k5 += +t.k5 || 0; });
-      return '<button type="button" class="menu-btn' + (d === kDay ? ' sel' : '') + '" data-kday="' + d + '"><b>' + esc(Util.DAYS[d]) + ' ' + esc(Util.dayDate(kWeek, d)) +
-        (kWeek === now && d === Util.todayIdx() ? ' · heute' : '') + '</b><small>' + ts.length + ' KR · K2 ' + k2 + ' · K5 ' + k5 + '</small></button>';
+  function kistenHtml(t) {
+    return KISTEN.map(function (f) {
+      return '<div class="kcount"><b>' + esc(f[1]) + '</b><button type="button" class="big-gray" data-tid="' + esc(t.id) + '" data-kf="' + f[0] + '" data-kd="-1">−</button>' +
+        '<span class="kn">' + (t[f[0]] || 0) + '</span><button type="button" class="btn-ok big" data-tid="' + esc(t.id) + '" data-kf="' + f[0] + '" data-kd="1">+</button></div>';
     }).join('');
-    var list = dayTasks(state, kWeek, kDay);
-    $('kList').innerHTML = list.length ? list.map(function (t) {
-      return '<div class="kitem' + (t.closed ? ' closed' : '') + '"><div class="khead"><b>KR ' + esc(t.kr) + '</b><span class="kpos">' +
-        (t.pos ? esc(Halls.label(t.hall, t.pos)) : t.from ? 'Lieferung Halle ' + esc(t.from) : 'ohne Position') + '</span></div>' +
-        (t.scope || t.closed ? '<div class="kmeta">' + (t.scope ? esc(t.scope) : '') + (t.closed ? ' · abgeschlossen' : '') + '</div>' : '') +
-        ['k2', 'k5'].map(function (f) {
-          return '<div class="kcount"><b>' + f.toUpperCase() + '</b><button type="button" class="big-gray" data-tid="' + esc(t.id) + '" data-kf="' + f + '" data-kd="-1">−</button>' +
-            '<span class="kn">' + (t[f] || 0) + '</span><button type="button" class="btn-ok big" data-tid="' + esc(t.id) + '" data-kf="' + f + '" data-kd="1">+</button></div>';
-        }).join('') + '</div>';
-    }).join('') : '<div class="empty">Für diesen Tag gibt es keine KR.</div>';
   }
-  $('v-kisten').addEventListener('click', function (e) {
-    var w = e.target.closest('button[data-d]'), d = e.target.closest('button[data-kday]'), c = e.target.closest('button[data-kf]');
-    if (w) { kWeek = Util.addWeeks(kWeek, +w.dataset.d); renderKisten(Store.get()); return; }
-    if (d) { kDay = +d.dataset.kday; renderKisten(Store.get()); return; }
-    if (c) {
-      c.disabled = true;
-      Store.addTaskKisten(c.dataset.tid, c.dataset.kf, +c.dataset.kd).catch(fail).then(function () { c.disabled = false; });
-    }
-  });
 
   // ---------- Messenger (für alle QR-Codes immer aktiv) ----------
   var chatUi = null;
@@ -443,8 +415,8 @@
   function openKrAct(id) {
     var t = Store.get().tasks[id];
     if (!t) return;
-    var p = perms(), canStatus = !!(p.report || p.status) || Account.can(Store.get(), 'd_status'), canClose = Account.can(Store.get(), 'd_close');
-    if (!canStatus && !canClose) { toast('Keine Berechtigung zum Ändern'); return; }
+    var p = perms(), canStatus = !!(p.report || p.status) || Account.can(Store.get(), 'd_status'), canClose = Account.can(Store.get(), 'd_close'), canKisten = !!p.kisten;
+    if (!canStatus && !canClose && !canKisten) { toast('Keine Berechtigung zum Ändern'); return; }
     $('krActTitle').textContent = 'KR ' + t.kr;
     $('krActInfo').textContent = (t.pos ? Halls.label(t.hall, t.pos) : t.from ? 'Lieferung aus Halle ' + t.from : 'ohne Position') + ' · ' +
       Util.DAYS[t.day] + ' ' + Util.dayDate(t.week, t.day) + ' · ' + (t.closed ? 'abgeschlossen' : t.done ? 'bereit' : 'nicht bereit');
@@ -456,6 +428,7 @@
       if (canClose) btns += '<button type="button" class="btn-sm" data-act="close">Abschließen</button>';
     }
     $('krActBtns').innerHTML = btns;
+    $('krActKisten').innerHTML = canKisten ? kistenHtml(t) : '';
     $('krActModal').dataset.id = id;
     $('krActModal').hidden = false;
   }
@@ -479,6 +452,16 @@
     }
     $('krActModal').hidden = true;
     p.catch(function () { toast('Speichern fehlgeschlagen'); });
+  };
+  $('krActKisten').onclick = function (e) {
+    var c = e.target.closest('button[data-kf]');
+    if (!c) return;
+    c.disabled = true;
+    Store.addTaskKisten(c.dataset.tid, c.dataset.kf, +c.dataset.kd).catch(fail).then(function () {
+      c.disabled = false;
+      var t = Store.get().tasks[c.dataset.tid];
+      if (t) $('krActKisten').innerHTML = kistenHtml(t);
+    });
   };
   $('v-dash').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-dt]');
@@ -567,8 +550,8 @@
     if (p.podest) v.push(['orders', 'Bestellungen']);
     if (p.solve) v.push(['problems', 'Probleme']);
     v.push(['dash', p.dash ? 'Dashboard' : 'Karte & KR']);   // Karte und KR-Listen sind für alle da, die Meldungen nur für Dashboard-Accounts
-    if (p.kisten) v.push(['kisten', 'Kisten K2 / K5']);
-    v.push(['chat', 'Messenger']);   // für alle QR-Codes immer aktiv
+    // Kisten (K1/K2/K5/Flach) haben keinen eigenen Reiter mehr, siehe openKrAct()
+    // Messenger ist vorerst deaktiviert (ungenutzt) – siehe js/chat.js, leicht reaktivierbar
     if (Account.isAdmin()) v.push(['admin', 'Admin']);
     return v;
   }
@@ -601,6 +584,22 @@
   };
 
   // ---------- Beipack ----------
+  // Schnellauswahl: KR von heute, die noch nicht abgeschlossen sind – ein Tipp füllt das KR-Feld
+  function renderBeipChips(state) {
+    var today = Util.todayIdx();
+    var list = Object.keys(state.tasks).map(function (id) { return state.tasks[id]; })
+      .filter(function (t) { return t.week === WEEK && t.day === today && !t.closed; });
+    var seenKr = {}, krs = [];
+    list.forEach(function (t) { if (!seenKr[t.kr]) { seenKr[t.kr] = 1; krs.push(t); } });
+    $('beipChips').innerHTML = krs.slice(0, 24).map(function (t) {
+      return '<button type="button" class="chip pick' + (t.done ? ' done' : '') + '" data-kr="' + esc(t.kr) + '">KR ' + esc(t.kr) + '</button>';
+    }).join('');
+  }
+  $('beipChips').onclick = function (e) {
+    var b = e.target.closest('button[data-kr]');
+    if (!b) return;
+    $('kr').value = b.dataset.kr; krInfo(); $('kr').focus();
+  };
   $('kr').addEventListener('input', krInfo);
   function needKr() {
     var kr = Util.normKr($('kr').value);
@@ -892,6 +891,7 @@
     $('note').textContent = Store.remote ? '' : 'Demo-Modus: Meldungen erreichen das Dashboard nicht.';
     fillKrList(state);
     renderMenu();
+    renderBeipChips(state);
     renderPodestList(state);
     renderLists();
     krInfo();
@@ -899,8 +899,7 @@
     renderMyUeber(state);
     watchOrders(state);
     renderInbox(state);
-    setupChat();
-    if (chatUi && view === 'chat') chatUi.render(state);
+    // Messenger vorerst deaktiviert (ungenutzt) – setupChat()/chatUi bewusst nicht mehr aufgerufen
     fixDashTabs();
     if (view === 'admin' && Account.isAdmin()) AdminM.render($('v-admin'), state);
     renderDash(state);
