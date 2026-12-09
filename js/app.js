@@ -513,19 +513,19 @@
     }).join('') : '<div class="empty">Noch kein Status-QR angelegt.</div>';
   }
   // Druckbogen mit mehreren Status-QR auf einmal: 100×100 mm je Code (passend auf 10×10-cm-Holzplatten),
-  // mit freigehaltenem Streifen oben für den Tacker.
+  // rundum Rand für den Tacker, bewusst kaum Text (nur die ID).
+  function sqrTileHtml(q) {
+    var qr = qrcode(0, 'M');
+    qr.addData(StatusQr.url(q.id));
+    qr.make();
+    return '<div class="sqr-tile"><div class="sqr-tile-inner">' +
+      '<div class="sqr-tile-qr">' + qr.createSvgTag(4, 0) + '</div>' +
+      '<div class="sqr-tile-id">ID-' + esc(String(q.id || '').slice(-6).toUpperCase()) + '</div>' +
+      '</div></div>';
+  }
   function sqrSheetHtml(list) {
     if (!list.length) return '<div class="empty">Kein Status-QR vorhanden.</div>';
-    return '<div class="sqr-sheet-grid">' + list.map(function (q) {
-      var qr = qrcode(0, 'M');
-      qr.addData(StatusQr.url(q.id));
-      qr.make();
-      return '<div class="sqr-tile">' +
-        '<div class="sqr-tile-margin">· · · Rand für Tacker · · ·</div>' +
-        '<div class="sqr-tile-qr">' + qr.createSvgTag(4, 0) + '</div>' +
-        '<div class="sqr-tile-id">STATUS-QR · ID-' + esc(String(q.id || '').slice(-6).toUpperCase()) + '</div>' +
-        '</div>';
-    }).join('') + '</div>';
+    return '<div class="sqr-sheet-grid">' + list.map(sqrTileHtml).join('') + '</div>';
   }
   $('sqrBulkGo').onclick = function () {
     var n = Math.max(1, Math.min(30, +$('sqrBulkN').value || 6));
@@ -1764,32 +1764,18 @@
     cardId = id; cardKind = 'acc';
     $('cardBox').innerHTML = cardHtml(Object.assign({ id: id }, q));
     $('cardModal').hidden = false;
+    $('cardDarkRow').hidden = false;
     $('cardHint').textContent = 'Im Druckdialog „Hintergrundgrafiken“ einschalten. Die Karte wird 105 mm breit (A6) gedruckt, bei A6-Papier füllt sie die Seite, bei A4 steht sie oben mittig.';
   }
-  // Druckbare Karte eines Status-QR: dieselbe Druckvorrichtung wie bei Accountkarten, ohne KR-Angabe
-  // (der gedruckte Code bleibt unverändert, auch wenn die Zuordnung später neu gesetzt wird).
-  function sqrCardHtml(q) {
-    var qr = qrcode(0, 'M');
-    qr.addData(StatusQr.url(q.id));
-    qr.make();
-    return '<div class="pcard sqr' + ($('cardDark').checked ? '' : ' light') + '">' +
-      '<svg class="pc-frame" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true"><polygon points="1,1 88,1 99,12 99,139 12,139 1,128" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>' +
-      '<div class="pc-top"><b>DEUKRO26</b><span>STATUS-QR</span></div>' +
-      '<div class="pc-hz"></div>' +
-      '<div class="pc-name">Status-QR</div>' +
-      '<div class="pc-func">Wiederverwendbar – Zuordnung im Dashboard änderbar</div>' +
-      '<div class="pc-qr">' + qr.createSvgTag(4, 2) + '</div>' +
-      '<div class="pc-scan">&#9654; MIT DER HANDY-KAMERA SCANNEN</div>' +
-      '<div class="pc-bar"></div>' +
-      '<div class="pc-foot"><span>ID-' + esc(String(q.id || '').slice(-6).toUpperCase()) + '</span><span>' + esc(location.host) + '</span></div>' +
-      '<i class="pc-c c1"></i><i class="pc-c c2"></i><i class="pc-c c3"></i><i class="pc-c c4"></i></div>';
-  }
+  // Druckbare Karte eines Status-QR: dieselbe Kachel wie im Mehrfach-Druckbogen (sqrTileHtml),
+  // nur einzeln – 100×100 mm, rundum Rand für den Tacker, kaum Text (nur die ID).
   function showSqrCard(id) {
     var q = Store.get().sqr[id];
     if (!q) return;
     cardId = id; cardKind = 'sqr';
-    $('cardBox').innerHTML = sqrCardHtml(Object.assign({ id: id }, q));
+    $('cardBox').innerHTML = sqrTileHtml(Object.assign({ id: id }, q));
     $('cardModal').hidden = false;
+    $('cardDarkRow').hidden = true;
     $('cardHint').textContent = 'Im Druckdialog „Hintergrundgrafiken“ einschalten. Die Karte wird 100×100 mm gedruckt – passend auf die Holzplatte.';
   }
   $('qrGrid').addEventListener('click', function (e) {
