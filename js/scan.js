@@ -151,7 +151,7 @@
   }
 
   // ---------- Karte im mobilen Dashboard (nur ansehen, mit Optionen) ----------
-  var mmHall = 0, mmZoom = 100, mmSel = '', mmWeek = Util.isoWeek(), mmDay = 0, mmStat = '', mmQ = '';
+  var mmHall = 0, mmZoom = 170, mmSel = '', mmWeek = Util.isoWeek(), mmDay = 0, mmStat = '', mmQ = '';   // Startzoom 170 %: Zellen am Handy tappbar
   function mmOv(id) { return Store.get().layout[id] || Halls.get(id).layout || {}; }
   function renderMobMap(state) {
     if (view !== 'dash' || dashTab !== 'map') return;
@@ -195,12 +195,16 @@
     box.innerHTML = svg + '</svg>'; box.scrollLeft = sx; box.scrollTop = sy;
     var ts = byPos[mmSel] || [];
     $('mmInfo').innerHTML = mmSel && ts.length ? '<div class="col-title orb" style="margin:8px 0 4px">Position ' + esc(Halls.label(hall.id, mmSel)) + '</div>' + ts.map(function (t) {
-      return '<div class="krrow' + (t.closed ? ' closed' : t.done ? ' ok' : '') + '"><span><b>KR ' + esc(t.kr) + '</b>' + (t.scope ? ' <span class="badge">' + esc(t.scope) + '</span>' : '') +
+      // Auch am Handy öffnet der Tippen auf die Zeile direkt das Bereit/Abschließen-Fenster (wie in „Diese Woche"/„Alle KR")
+      return '<div class="krrow tappable' + (t.closed ? ' closed' : t.done ? ' ok' : '') + '" data-krid="' + esc(t.id) + '"><span><b>KR ' + esc(t.kr) + '</b>' + (t.scope ? ' <span class="badge">' + esc(t.scope) + '</span>' : '') +
         (probs[t.kr] ? ' <span class="badge prob">Problem</span>' : '') + (t.k2 || t.k5 ? ' <span class="badge kis">' + (t.k2 ? 'K2 ×' + t.k2 : '') + (t.k2 && t.k5 ? ' · ' : '') + (t.k5 ? 'K5 ×' + t.k5 : '') + '</span>' : '') +
         '<small>' + esc(Util.DAYS[t.day] || '') + ' ' + esc(Util.dayDate(t.week, t.day)) + '</small></span><span class="st">' + (t.closed ? 'abgeschlossen' : t.done ? 'bereit' : 'nicht bereit') + '</span></div>';
     }).join('') : '';
   }
   $('dashMap').addEventListener('click', function (e) {
+    // Zeile in der Positionsinfo antippen: direkter Bereit/Abschließen-Dialog (selber wie aus der Liste)
+    var kr = e.target.closest('.krrow[data-krid]');
+    if (kr) { openKrAct(kr.dataset.krid); return; }
     var h = e.target.closest('button[data-mh]'), g = e.target.closest('g[data-pos]'), d = e.target.closest('button[data-md]'), st = e.target.closest('button[data-ms]');
     if (h) { mmHall = +h.dataset.mh; mmSel = ''; }
     else if (d) mmDay = +d.dataset.md;
@@ -209,7 +213,7 @@
     else if (e.target.closest('#mmWkN')) { mmWeek = Util.addWeeks(mmWeek, 1); mmSel = ''; }
     else if (e.target.closest('#mmIn')) mmZoom = Math.min(400, mmZoom + 40);
     else if (e.target.closest('#mmOut')) mmZoom = Math.max(100, mmZoom - 40);
-    else if (e.target.closest('#mmFit')) mmZoom = 100;
+    else if (e.target.closest('#mmFit')) mmZoom = 170;
     else if (g) mmSel = g.getAttribute('data-pos');
     else return;
     renderMobMap(Store.get());

@@ -606,3 +606,20 @@ body.cp-sb #verTag { bottom: 28px; }
 .chat-input { position: relative; }
 .chat-input .chat-count { position: absolute; right: 8px; bottom: 6px; font-size: 10px; color: var(--dim); pointer-events: none; }
 .chat-input .chat-count:not(:empty) { margin-right: 34px; }
+/* Tippbare KR-Zeilen (Handy-Karte): erkennbare Tapfläche */
+.krrow.tappable { cursor: pointer; padding: 8px 10px; border-radius: 8px; }
+.krrow.tappable:active { background: rgba(91,156,245,.12); }
+@media (hover: hover) { .krrow.tappable:hover { background: rgba(91,156,245,.08); } }
+/* Mobile Karte: Zellenlabels kleiner & tappbarer, Menüblock kompakt im Karten-View */
+svg.map.plan .cell-t { font-size: 15px; stroke: rgba(0,0,0,.55); stroke-width: .6px; paint-order: stroke; }
+@media (max-width: 700px) {
+  .m-grid { gap: 6px !important; }
+  .m-grid button, .m-grid .tile { padding: 10px 8px !important; font-size: .82rem !important; }
+  #mmWkP, #mmWkN { min-width: 44px; min-height: 44px; font-size: 18px; }
+  [data-md], [data-ms] { min-height: 40px; }
+}
+/* Handy-Menü kompakter, damit die Karte früher sichtbar ist */
+@media (max-width: 700px) {
+  .menu-btn { padding: 10px 6px; font-size: 13px; }
+  .menu-btn .cnt { min-width: 16px; font-size: 10px; margin-left: 4px; }
+}

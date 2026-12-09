@@ -1133,6 +1133,25 @@
       saveDayPrefs(); render(Store.get());
       return;
     }
+    // Neu: Klick auf den KR-Kartenkopf wählt alle Einträge dieser KR als Auswahl im Detail (sichtbare Aktionsknöpfe ohne erst das kleine Positionsfeld zu treffen)
+    var kh = e.target.closest('.kr-n');
+    if (kh) {
+      var card = kh.closest('.card.kr');
+      if (card) {
+        var firstChip = card.querySelector('.chip[data-id]');
+        if (firstChip) {
+          var tt = Store.get().tasks[firstChip.dataset.id];
+          if (tt) {
+            if (tt.pos) { hallIdx = Math.max(0, Halls.all.findIndex(function (x) { return x.id === tt.hall; })); sel = { hall: tt.hall, pos: tt.pos }; }
+            else sel = { id: firstChip.dataset.id };
+            render(Store.get());
+            var det = $('detail');
+            if (det) det.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            return;
+          }
+        }
+      }
+    }
     var b = e.target.closest('.chip');
     if (!b) return;
     var t = Store.get().tasks[b.dataset.id];
