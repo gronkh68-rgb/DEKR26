@@ -242,7 +242,7 @@ window.Halls = (function () {
       return r ? r.id : '';
     },
     // A7: Gibt es den Zeilenbuchstaben im Raster dieser Halle? (Warnung bei importierten Fremdreihen)
-    hasRow: function (hallId, pos) {
+    rowKnown: function (hallId, pos) {
       var h = this.get(hallId), m = /^([A-Z])/.exec(String(pos || ''));
       if (!h || !m) return true;                                  // unbekannte Halle/Format: nicht warnen
       var g = h.grid || {};

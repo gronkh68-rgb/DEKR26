@@ -313,7 +313,7 @@
     if (openProb[t.kr]) arr.push('<span class="badge prob">Problem</span>');
     // A7: Position liegt auf einer Zeile, die das Hallenraster nicht kennt (z. B. nach Umbau oder Importfehler)
     try {
-      if (t.pos && t.hall && !Halls.hasRow(t.hall, t.pos)) {
+      if (t.pos && t.hall && !Halls.rowKnown(t.hall, t.pos)) {
         var letter = t.pos.charAt(0);
         arr.push('<span class="badge warnrow" title="Reihe ' + esc(letter) + ' ist im Raster von ' + esc((Halls.get(t.hall) || {}).name || t.hall) + ' nicht angelegt – Karte zeigt diese Position nur eingeschränkt">Reihe ' + esc(letter) + '?!</span>');
       }
