@@ -1,5 +1,9 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.63', d: '09.12.2026', items: [
+    'Fix: Eingabefelder am Handy waren teils unter 16px – dadurch zoomte iOS Safari beim Antippen rein und die Seite blieb verzoomt/verrutscht. Jetzt überall mindestens 16px.',
+    'Fix: Kisten-Zähler (K1/K2/K5/Flach) im KR-Fenster – das Label „Flach" überlappte den Minus-Knopf auf schmalen Screens.'
+  ] },
   { v: '2.62', d: '09.12.2026', items: [
     'Handy: KR-Aktionsfenster (Bereit/Problem/Kisten) öffnet jetzt als Bottom-Sheet von unten statt als Box in der Mitte.',
     'Beipack-Reiter: große KR-Eingabe, besser mit dem Daumen zu treffen.',
