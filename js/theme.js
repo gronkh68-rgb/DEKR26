@@ -230,8 +230,9 @@
       var off = (S && S.isOffline && S.isOffline()) || navigator.onLine === false;
       var open = st ? Object.keys(st.problems || {}).filter(function (k) { return st.problems[k].status === 'offen'; }).length : 0;
       var ord = st ? Object.keys(st.orders || {}).filter(function (k) { return st.orders[k].status === 'offen'; }).length : 0;
+      var stale = !off && S && S.remote && S.beatAge && S.beatAge() > 120000;   // B14: kein Lebenszeichen seit >2 min
       bar.innerHTML = '<span class="' + (off ? 'bad' : 'good') + '">● ' + (off ? 'OFFLINE' : 'ONLINE') + '</span>' +
-        '<span>' + (mode || '—') + '</span><span>SYNC ' + pad(sync.getHours()) + ':' + pad(sync.getMinutes()) + ':' + pad(sync.getSeconds()) + '</span>' +
+        '<span>' + (mode || '—') + '</span><span class="sync' + (stale ? ' bad' : '') + '" title="' + (stale ? 'Kein Stream-Lebenszeichen seit über 2 Minuten' : 'Letztes Zeichen des Live-Streams') + '">SYNC ' + pad(sync.getHours()) + ':' + pad(sync.getMinutes()) + ':' + pad(sync.getSeconds()) + (stale ? ' (prüfe …)' : '') + '</span>' +
         '<span>OFFENE PROBLEME ' + open + '</span><span>OFFENE BESTELLUNGEN ' + ord + '</span><span class="sp"></span><span>DEUKRO26 // NIGHT CITY EDITION</span>';
     }
     if (window.Store && Store.subscribe) Store.subscribe(function () { sync = new Date(); upd(); });

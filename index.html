@@ -25,7 +25,7 @@
 <div class="app">
   <header class="top">
     <h1>DEUKRO26 · Beipack-Abholung</h1>
-    <span class="weeknav"><button class="btn-sm" id="weekPrev" title="Vorherige Woche">‹</button><span class="tag" id="week"></span><button class="btn-sm" id="weekNext" title="Nächste Woche">›</button></span>
+    <span class="weeknav"><button class="btn-sm" id="weekPrev" title="Vorherige Woche">‹</button><span class="tag" id="week"></span><button class="btn-sm" id="weekNext" title="Nächste Woche">›</button><button class="btn-sm" id="weekToday" title="Zurück zur aktuellen Woche">Heute</button></span>
     <span class="sp"></span>
     <button class="btn-sm" id="profileBtn" title="Profil: Name, Code, Abmelden" hidden></button> <span class="tag" id="viewOnly" hidden title="Dieser Account darf das Dashboard nur ansehen">Nur ansehen</span>
     <input id="me" class="me" placeholder="Dein Name" maxlength="30" title="Mit diesem Namen werden Bestätigungen und Änderungen im Dashboard gezeichnet">
@@ -62,6 +62,8 @@
         </div>
       </div>
       <div class="mapctl" id="mapCtl">
+        <button class="btn-sm" id="viewToggle" title="Zoom und Schriftgröße ein- oder ausblenden">ANSICHT ▾</button>
+        <span id="viewMore" hidden>
         Größe
         <button class="btn-sm" id="zOut" title="Karte verkleinern">−</button>
         <span class="val" id="zVal">100%</span>
@@ -71,6 +73,7 @@
         Schrift
         <button class="btn-sm" id="fOut" title="Schrift kleiner">A−</button>
         <button class="btn-sm" id="fIn" title="Schrift größer">A+</button>
+        </span>
       </div>
       <div class="card editbar" id="editBar" hidden>
         <span>Nummer/Buchstabe <b>ziehen</b> = verschieben, <b>anklicken</b> = Spalte/Zeile aus- oder einblenden.</span>

@@ -37,6 +37,16 @@
     step = key;
     $('lgnStep').innerHTML = html;
     if (after) after();
+    // B1: Jedes neue Schrittformular beginnt gleich im ersten Feld (Fallback, wenn der Schritt selbst nicht fokussiert)
+    setTimeout(function () {
+      try {
+        var box = $('lgnStep'), ae = document.activeElement;
+        if (box && (!ae || ae === document.body || !box.contains(ae))) {
+          var f = box.querySelector('input, button, a[href]');
+          if (f) f.focus();
+        }
+      } catch (e) { /* ignorieren */ }
+    }, 0);
   }
   function show(on) {
     root.hidden = !on;
@@ -58,9 +68,16 @@
   var GUEST = 'dekr26_wantguest';
   function stepDevice() { stepCode(Store.get()); }
   function stepPending() {
+    var since = Store.requestedSince ? Store.requestedSince() : 0;
+    var d = since ? new Date(since) : new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
     setStep('pending', '<div class="lgn-prompt">&gt; ANFRAGE GESENDET<span class="lgn-cur"></span></div>' +
-      '<p class="lgn-p">Der Admin gibt dieses Gerät frei. Diese Seite wartet und geht von selbst weiter. Gerätecode: <b>' + esc(Auth.code()) + '</b></p>' +
-      '<a href="#" id="lgnAdm" class="lgn-link">ADMIN-ANMELDUNG</a>', bindAdminLink);
+      '<p class="lgn-p"><span class="lgn-dot"></span>Der Admin gibt dieses Gerät frei. Diese Seite wartet und geht von selbst weiter (Prüfung alle 4&nbsp;Sekunden).</p>' +
+      '<p class="lgn-p">Angefragt um <b>' + p(d.getHours()) + ':' + p(d.getMinutes()) + '</b> · Gerätecode: <b>' + esc(Auth.code()) + '</b></p>' +
+      '<a href="#" id="lgnCancel" class="lgn-link">ABBRECHEN UND ZURÜCK</a><a href="#" id="lgnAdm" class="lgn-link">ADMIN-ANMELDUNG</a>', function () {
+        var c = $('lgnCancel');
+        if (c) c.onclick = function (e) { e.preventDefault(); Store.cancelRequest().then(function () { step = ''; update(Store.get()); }); };
+        bindAdminLink();
+      });
   }
   function stepCode(state) {
     var acc = hint && state && state.qrs && state.qrs[hint];
@@ -69,7 +86,7 @@
     var none = !locked && !Account.accounts(state).some(Account.usable);
     setStep('code:' + who + ':' + none + ':' + locked, '<div class="lgn-prompt">&gt; ' + (who ? 'KONTO: ' + esc(who.toUpperCase()) : 'ZUGANGSCODE') + '<span class="lgn-cur"></span></div>' +
       (none ? '<p class="lgn-p">Es gibt noch keine Accounts. Der Admin legt sie an.</p>' : '') +
-      '<form id="lgnF" autocomplete="off"><input id="lgnCode" class="lgn-code" autocomplete="off" inputmode="numeric" pattern="[0-9]*" spellcheck="false" maxlength="12" placeholder="________" aria-label="Code">' +
+      '<form id="lgnF" autocomplete="off"><input id="lgnCode" class="lgn-code" autocomplete="off" inputmode="numeric" pattern="[0-9]*" spellcheck="false" maxlength="10" placeholder="6–10 Ziffern" aria-label="Code">' +
       '<input id="lgnZg" class="lgn-in" placeholder="Zugangscode des Betriebs" autocomplete="off" value="' + esc(urlKey) + '"' + (urlKey ? '' : ' hidden') + '>' +
       '<button class="lgn-btn">ANMELDEN</button></form><div class="lgn-err" id="lgnErr"></div>' +
       '<div class="lgn-links"><a href="#" id="lgnZgL" class="lgn-link"' + (urlKey ? ' hidden' : '') + '>ZUGANGSCODE DES BETRIEBS</a><a href="#" id="lgnGuest" class="lgn-link">OHNE CODE: ALS GAST ANFRAGEN</a><a href="#" id="lgnAdm" class="lgn-link">ADMIN-ANMELDUNG</a></div>', function () {

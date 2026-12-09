@@ -33,11 +33,13 @@ async function t(name, p, expectOk) {
   await t('mit gültigem Code erlaubt', update(ref(D1, 'devices/u1'), { ok: true, acc: 'acc1', lh: 'H1', slot: 'pc', code: '', ua: 'x' }), true);
   await t('Platz belegen erlaubt', set(ref(D1, 'qrs/acc1/dev/pc'), { uid: 'u1', label: 'Windows · Edge', t: 1 }), true);
   await t('danach Wurzel lesen erlaubt', get(ref(D1, '/')), true);
-  console.log('Zweites Gerät, gleicher Account');
-  await t('zweiter PC verboten (Platz belegt)', update(ref(D2, 'devices/u2'), { ok: true, acc: 'acc1', lh: 'H1', slot: 'pc', code: '' }), false);
+  console.log('Zweites Gerät, gleicher Account (A1: Übernahme mit gültigem Code jetzt erlaubt)');
+  await t('zweiter PC erlaubt (Code-Besitzer übernimmt den Platz)', update(ref(D2, 'devices/u2'), { ok: true, acc: 'acc1', lh: 'H1', slot: 'pc', code: '' }), true);
   await t('Handy erlaubt', update(ref(D2, 'devices/u2'), { ok: true, acc: 'acc1', lh: 'H1', slot: 'mobile', code: '' }), true);
   await t('Handy-Platz belegen erlaubt', set(ref(D2, 'qrs/acc1/dev/mobile'), { uid: 'u2', label: 'Android', t: 1 }), true);
-  await t('fremden Platz überschreiben verboten', set(ref(D2, 'qrs/acc1/dev/pc'), { uid: 'u2', label: 'x', t: 1 }), false);
+  await t('PC-Platz von neuem Gerät überschrieben', set(ref(D2, 'qrs/acc1/dev/pc'), { uid: 'u2', label: 'x', t: 1 }), true);
+  await t('Übernahme ohne gültigen Code weiterhin verboten', update(ref(D3, 'devices/u3'), { ok: true, acc: 'acc1', lh: 'FALSCH', slot: 'pc', code: '' }), false);
+  await t('Übernahme mit anderem Account-Code verboten', update(ref(D3, 'devices/u3'), { ok: true, acc: 'acc1', lh: 'H9', slot: 'mobile', code: '' }), false);
   await t('Platz für anderen Account belegen verboten', set(ref(D2, 'qrs/acc2/dev/mobile'), { uid: 'u2', label: 'x', t: 1 }), false);
   console.log('Eigenes Konto verwalten');
   await t('eigenen Namen ändern erlaubt', set(ref(D1, 'qrs/acc1/name'), 'Anna B'), true);

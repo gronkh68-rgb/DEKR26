@@ -154,15 +154,15 @@ window.Account = (function () {
     }).then(function (j) {
       if (!j || !j.id) { failNote(); throw new Error('Code nicht gefunden.'); }
       id = j.id;
-      return Store.raw('/qrs/' + id + '/dev/' + slot).then(function (r) { return r.ok ? r.json() : null; });
-    }).then(function (d) {
-      if (d && d.uid && d.uid !== myUid) throw new Error('Dieser Account ist schon an einem anderen ' + (slot === 'pc' ? 'PC' : 'Handy') + ' angemeldet' + (d.label ? ' (' + d.label + ')' : '') + '. Der Admin kann das Gerät zurücksetzen.');
       return Store.deviceInfo();
     }).then(function (info) {
+      // Der eigene Code bestätigt den Anspruch auf den Account: belegt der Slot (PC/Handy) noch ein anderes
+      // Gerät, wird es ersetzt (die Regeln erlauben das mit dem gültigen Code); das alte Gerät meldet sich
+      // beim nächsten Datenabruf selbst ab.
       var body = Object.assign({}, info, { ok: true, acc: id, lh: h, slot: slot, code: String(zugang || '').trim().slice(0, 40), n: 'Konto' });
       return Store.raw('/devices/' + myUid, { method: 'PATCH', body: JSON.stringify(body) });
     }).then(function (r) {
-      if (r.status === 401 || r.status === 403) throw new Error('Anmeldung abgelehnt. Der Zugangscode des Betriebs fehlt oder ist falsch, oder dieser Account ist gerade auf einem anderen Gerät angemeldet.');
+      if (r.status === 401 || r.status === 403) throw new Error('Anmeldung abgelehnt. Der Zugangscode des Betriebs fehlt oder ist falsch.');
       if (!r.ok) throw new Error('Keine Verbindung, bitte erneut versuchen.');
       return Store.raw('/qrs/' + id + '/dev/' + slot, { method: 'PUT', body: JSON.stringify({ uid: myUid, label: deviceLabel(), t: Date.now() }) });
     }).then(function (r) {

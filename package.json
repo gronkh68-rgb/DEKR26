@@ -1,0 +1,14 @@
+{
+  "name": "deukro26",
+  "private": true,
+  "description": "Statische Beipack-Abholungs-Website (GitHub Pages) mit Firebase Realtime DB. A10: scripts für die Sicherheitsregel-Tests (der Datenbank-Emulator braucht Java).",
+  "scripts": {
+    "serve": "python3 -m http.server 8000",
+    "test:rules": "firebase emulators:exec --only database --project demo-dekr \"node tests/firebase-rules.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^2.0.0",
+    "firebase": "^10.0.0",
+    "firebase-tools": "^15.0.0"
+  }
+}

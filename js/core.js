@@ -8,6 +8,27 @@ window.Util = (function () {
         return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
       });
     },
+    // A8: Zweistufiger Knopf – erster Tipp markiert rot ("sicher?"), zweiter führt aus. el: geklicktes Element
+    armTap: function (el, fn) {
+      if (el.dataset.armed === '1') {
+        el.dataset.armed = '';
+        el.classList.remove('armed');
+        if (el.dataset.orig != null) el.textContent = el.dataset.orig;
+        fn();
+        return;
+      }
+      el.dataset.armed = '1';
+      el.dataset.orig = el.textContent;
+      el.classList.add('armed');
+      el.textContent = el.dataset.orig + ' – sicher?';
+      setTimeout(function () {
+        if (el.isConnected && el.dataset.armed === '1') {
+          el.dataset.armed = '';
+          el.classList.remove('armed');
+          el.textContent = el.dataset.orig;
+        }
+      }, 3500);
+    },
     // Mo-Fr -> 1..5, Wochenende -> 5 (Freitag)
     todayIdx: function () {
       var d = new Date().getDay();
@@ -109,18 +130,24 @@ window.Auth = (function () {
     save();
     return idToken;
   }
-  function fresh() {
+  function fresh(attempt) {
+    attempt = attempt || 0;
+    var signUp = function () { return post('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + key, { returnSecureToken: true }).then(adopt); };
     if (st.refresh) {
       return post('https://securetoken.googleapis.com/v1/token?key=' + key,
         'grant_type=refresh_token&refresh_token=' + encodeURIComponent(st.refresh), true).then(adopt).catch(function (e) {
         // Nur wenn Firebase das Token ausdrücklich ablehnt, entsteht ein neues Gerät (neue Freigabe nötig).
         // Netzfehler (z.B. morgens beim Aufwachen ohne Verbindung) oder Serverfehler behalten das Gerät: später erneut versuchen.
-        if (!/TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_NOT_FOUND|USER_DISABLED|MISSING_REFRESH_TOKEN/.test(String(e && e.message))) throw e;
+        if (!/TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_NOT_FOUND|USER_DISABLED|MISSING_REFRESH_TOKEN/.test(String(e && e.message))) {
+          // Netz- oder Serverfehler: bis zu 3 × im Abstand von 4 s erneut versuchen, dann dem Aufrufer melden
+          if (attempt < 3) return new Promise(function (res) { setTimeout(res, 4000); }).then(function () { return fresh(attempt + 1); });
+          throw e;
+        }
         st = {}; save();
-        return post('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + key, { returnSecureToken: true }).then(adopt);
+        return signUp();
       });
     }
-    return post('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + key, { returnSecureToken: true }).then(adopt);
+    return signUp();
   }
 
   return {
@@ -393,9 +420,30 @@ window.Store = (function () {
       else o[last] = data;
     }
     state = norm(raw);
+    checkEvict();
     emit();
   }
-
+  // A6: Verbindungs-Banner, damit Offline-Zustände nicht nur an der kleinen Ecke erkennbar sind
+  var netbar = null, reconnTimer = null;
+  function netBanner(on) {
+    try {
+      if (on) {
+        if (!netbar || !netbar.parentNode) {
+          netbar = document.createElement('div');
+          netbar.id = 'netbar';
+          document.body.appendChild(netbar);
+        }
+        netbar.textContent = 'OFFLINE – keine Verbindung zur Datenbank. Meldungen und Änderungen sind erst nach der Wiederverbindung möglich.';
+        netbar.classList.add('show');
+        clearTimeout(reconnTimer);
+      } else if (netbar && netbar.classList.contains('show')) {
+        netbar.classList.remove('show');
+        netbar.textContent = 'VERBUNDEN';
+        clearTimeout(reconnTimer);
+        reconnTimer = setTimeout(function () { if (netbar) { netbar.classList.add('fade'); setTimeout(function () { if (netbar) netbar.classList.remove('show', 'fade'); }, 1600); } }, 1200);
+      }
+    } catch (e) { /* nichts Kritisches */ }
+  }
   // Anfrage an die Datenbank, mit Token falls die Anmeldung aktiv ist
   function api(path, opts) {
     return Auth.token().then(function (t) {
@@ -431,12 +479,14 @@ window.Store = (function () {
     return Promise.resolve(info);
   }
   // Hat dieses Gerät schon um Freigabe gebeten? Dann wartet es nur noch (und prüft regelmäßig).
+  var requestedAt = 0;
+  function markRequested() { if (!requestedAt) requestedAt = Date.now(); }
   function checkRequested() {
     var uid = Auth.uid();
     if (!uid) { emit(); return; }
     api('/devices/' + uid).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       requested = !!d;
-      if (requested) startLockPoll();
+      if (requested) { markRequested(); startLockPoll(); }
       emit();
     }).catch(function () { emit(); });
   }
@@ -444,6 +494,7 @@ window.Store = (function () {
   function requestAccess(code) {
     var uid = Auth.uid();
     if (!uid) return Promise.reject(new Error('net'));
+    if (requested) return Promise.resolve();   // A3: Anfrage läuft bereits – kein zweiter Eintrag
     return deviceInfo().then(function (info) {
       if (code) info.code = String(code).trim().slice(0, 40);
       return api('/devices/' + uid, { method: 'PUT', body: JSON.stringify(info) });
@@ -451,13 +502,22 @@ window.Store = (function () {
       if (r.status === 401 || r.status === 403) {
         // Eintrag schon vorhanden (dann wartet das Gerät) oder Code falsch
         return api('/devices/' + uid).then(function (g) { return g.ok ? g.json() : null; }).then(function (d) {
-          if (d) { requested = true; startLockPoll(); emit(); return; }
+          if (d) { requested = true; markRequested(); startLockPoll(); emit(); return; }
           throw new Error('code');
         });
       }
       if (!r.ok) throw new Error('net');
-      requested = true; startLockPoll(); emit();
+      requested = true; markRequested(); startLockPoll(); emit();
     });
+  }
+  // A2: laufende Anfrage zurückziehen (Gerät verschwindet aus der Freigabeliste des Admins)
+  function cancelRequest() {
+    var uid = Auth.uid();
+    requested = false; requestedAt = 0; clearInterval(lockTimer);
+    var p = uid ? api('/devices/' + uid, { method: 'DELETE' }).catch(function () { /* egal – lokal ist die Anfrage vorbei */ })
+      : Promise.resolve();
+    emit();
+    return p;
   }
   function startLockPoll() {
     clearInterval(lockTimer);
@@ -480,9 +540,34 @@ window.Store = (function () {
         offline = false;
         loaded = true;
         setLocked(false);
+        checkEvict();
         emit();
       });
     }).catch(function (e) { if (!offline) { offline = true; emit(); } throw e; });
+  }
+
+  // A1: Ein Gerät, dessen Platz (PC/Handy) inzwischen von einer neuen Anmeldung mit dem richtigen Code
+  // übernommen wurde, entfernt sich selbst und kehrt zur Anmeldung zurück (ohne Admin-Umweg).
+  var evictBusy = false;
+  function checkEvict() {
+    try {
+      if (evictBusy || !window.Account || locked) return;
+      var s = window.Account.session();
+      if (!s || s.guest || !s.id) return;
+      var q = state.qrs && state.qrs[s.id];
+      if (!q) return;
+      var slot = window.Account.isMobileDevice() ? 'mobile' : 'pc';
+      var d = q.dev && q.dev[slot];
+      if (d && d.uid && window.Auth && window.Auth.uid() && d.uid !== window.Auth.uid()) {
+        evictBusy = true;
+        try { localStorage.removeItem('dekr26_account'); } catch (e) { /* ignorieren */ }
+        // Den eigenen (nun abgelaufenen) Geräteeintrag aufräumen – die Regeln erlauben jedem Gerät das Löschen des eigenen Eintrags
+        api('/devices/' + window.Auth.uid(), { method: 'DELETE' }).catch(function () { /* nächster Versuch beim Reconnect */ });
+        locked = true; requested = false; clearInterval(lockTimer);
+        setTimeout(function () { evictBusy = false; }, 4000);
+        emit();
+      }
+    } catch (e) { /* nicht kritis */ }
   }
 
   // Schreiben: erst lokal (sofort sichtbar), dann zur Datenbank. ops = [{ coll, id, val, patch }]:
@@ -525,16 +610,22 @@ window.Store = (function () {
   function upd(coll, id, fields) { return commit([{ coll: coll, id: id, val: fields, patch: true }]); }
 
   // Live-Stream: schickt nur Änderungen. Bei abgelaufenem Token oder Fehler wird neu verbunden.
+  // A5: Jeder Reconnect-Zweig löscht vorher die ausstehenden Timer; ein Generationszähler sorgt dafür,
+  // dass verspätete Listener alter Verbindungen nichts mehr anwenden.
+  var streamGen = 0;
   function startStream() {
     if (!remote || locked) return;
+    clearTimeout(esTimer);
+    var gen = ++streamGen;
     if (es) { try { es.close(); } catch (e) { /* ignorieren */ } es = null; }
     connected = false;
-    clearTimeout(esTimer);
     Auth.token().then(function (t) {
+      if (gen !== streamGen) return;   // inzwischen neu verbunden: diesen Versuch verwerfen
       try {
         es = new EventSource(base + '/.json' + (t ? '?auth=' + encodeURIComponent(t) : ''));
         var handler = function (merge) {
           return function (ev) {
+            if (gen !== streamGen) return;
             var m; try { m = JSON.parse(ev.data); } catch (e) { return; }
             lastBeat = Date.now();
             if (!connected) { connected = true; offline = false; }
@@ -544,15 +635,16 @@ window.Store = (function () {
         es.addEventListener('keep-alive', function () { lastBeat = Date.now(); });
         es.addEventListener('put', handler(false));
         es.addEventListener('patch', handler(true));
-        es.addEventListener('auth_revoked', function () { esTimer = setTimeout(startStream, 500); });
-        es.addEventListener('cancel', function () { connected = false; refresh().catch(function () {}); });
+        es.addEventListener('auth_revoked', function () { if (gen === streamGen) esTimer = setTimeout(startStream, 500); });
+        es.addEventListener('cancel', function () { if (gen === streamGen) { connected = false; refresh().catch(function () {}); } });
         es.onerror = function () {
+          if (gen !== streamGen) return;
           connected = false;
           if (es && es.readyState === 2) esTimer = setTimeout(function () { refresh().catch(function () {}).then(startStream); }, 5000);
         };
         esTimer = setTimeout(startStream, 40 * 60 * 1000);   // vor Ablauf des Tokens neu verbinden
       } catch (e) { /* Polling reicht als Fallback */ }
-    }).catch(function () { esTimer = setTimeout(startStream, 10000); });
+    }).catch(function () { if (gen === streamGen) esTimer = setTimeout(startStream, 10000); });
   }
 
   return {
@@ -564,6 +656,9 @@ window.Store = (function () {
     isLocked: function () { return locked; },
     isLoaded: function () { return loaded; },
     isRequested: function () { return requested; },
+    requestedSince: function () { return requestedAt; },
+    cancelRequest: cancelRequest,
+    beatAge: function () { return Date.now() - lastBeat; },
     requestAccess: requestAccess,
     setSetting: function (k, v) { return one('settings', k, v); },
     // Kisten je KR (K2/K5): Zähler am Eintrag der KR. field 'k2' | 'k5', delta +1/-1, nie unter 0.
@@ -618,6 +713,8 @@ window.Store = (function () {
       } else {
         window.addEventListener('storage', function (e) { if (e.key === LS) refresh(); });
       }
+      // A6: Ein interner Beobachter zeichnet den Offline/Online-Wechsel als sichtbares Banner
+      subs.push(function () { netBanner(offline); });
     },
     // Nach dem Admin-Login: neu verbinden
     reconnect: function () { locked = false; clearInterval(lockTimer); return refresh().then(startStream); },

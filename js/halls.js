@@ -241,6 +241,16 @@ window.Halls = (function () {
       var major = String(s).split('.')[0], r = window.DEKR_HALLS.filter(function (h) { return h.short === major; })[0];
       return r ? r.id : '';
     },
+    // A7: Gibt es den Zeilenbuchstaben im Raster dieser Halle? (Warnung bei importierten Fremdreihen)
+    hasRow: function (hallId, pos) {
+      var h = this.get(hallId), m = /^([A-Z])/.exec(String(pos || ''));
+      if (!h || !m) return true;                                  // unbekannte Halle/Format: nicht warnen
+      var g = h.grid || {};
+      var rows = String(g.rows || '');
+      if (!rows) return true;                                     // Platzhalterraster ohne definierte Zeilen: nicht warnen
+      var off = (h.layout && h.layout.off && h.layout.off['r' + m[1]]) || false;
+      return rows.indexOf(m[1]) >= 0 && !off;
+    },
     // Zelle einer Position aus der Liste, auch wenn das Raster sie ausblendet (Liste hat Vorrang)
     cellFor: function (id, pos, ov) {
       var h = this.get(id), s = spec(h);

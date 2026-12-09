@@ -137,7 +137,7 @@ window.AdminM = (function () {
         try { navigator.clipboard.writeText(url).then(function () { toastFn('Link kopiert'); }, function () { window.prompt('Link kopieren:', url); }); } catch (x) { window.prompt('Link kopieren:', url); }
       } else if (t.dataset.devrm) {
         var pr = t.dataset.devrm.split('|');
-        if (confirm('Dieses Gerät zurücksetzen? Es verliert den Zugang und muss sich neu mit dem Code anmelden.')) Account.removeDevice(Store.get(), pr[0], pr[1]).catch(function () { toastFn('Zurücksetzen fehlgeschlagen', true); });
+        Util.armTap(t, function () { Account.removeDevice(Store.get(), pr[0], pr[1]).catch(function () { toastFn('Zurücksetzen fehlgeschlagen', true); }); });
       } else if (t.dataset.del) {
         if (confirm('Account löschen? Seine Geräte verlieren den Zugang.')) Account.remove(Store.get(), t.dataset.del).catch(function () { toastFn('Löschen fehlgeschlagen', true); });
       }

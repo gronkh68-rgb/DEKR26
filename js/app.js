@@ -19,8 +19,25 @@
   }
   weekLabel();
   function moveWeek(n) { viewWeek = Util.addWeeks(viewWeek, n); sel = null; weekLabel(); render(Store.get()); }
+  function jumpToday() { if (viewWeek === WEEK) return; viewWeek = WEEK; sel = null; weekLabel(); render(Store.get()); }
   $('weekPrev').onclick = function () { moveWeek(-1); };
   $('weekNext').onclick = function () { moveWeek(1); };
+  if ($('weekToday')) $('weekToday').onclick = jumpToday;
+  // B6: Ansichtsoptionen (Zoom/Schrift) zugeklappt halten
+  if ($('viewToggle')) $('viewToggle').onclick = function () {
+    var v = $('viewMore');
+    v.hidden = !v.hidden;
+    $('viewToggle').textContent = 'ANSICHT ' + (v.hidden ? '▾' : '▴');
+  };
+  // B10: Pfeiltasten wechseln die Woche (nur wenn kein Eingabefeld im Fokus ist)
+  document.addEventListener('keydown', function (e) {
+    if (editing || e.defaultPrevented) return;
+    var t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (document.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'ArrowLeft') { moveWeek(-1); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { moveWeek(1); e.preventDefault(); }
+  });
   $('mode').textContent = Store.remote ? 'Live' : 'Lokal-Demo';
   Store.subscribe(function () {
     $('mode').textContent = Store.isOffline() ? 'Offline' : Store.remote ? 'Live' : 'Lokal-Demo';
@@ -286,12 +303,27 @@
   var openProb = {};   // KR -> offenes Problem vorhanden
   var waveKr = {};     // KR -> unbestätigte „Beipack bereit“-Meldung (Position pulsiert mit Druckwellen)
   function badges(t) {
-    var from = t.from ? ' <span class="badge">aus Halle ' + esc(t.from) + '</span>' : '';
     var fresh = t.chg && Date.now() - t.chgAt < 864e5;   // Vermerk 24 Stunden lang
-    return from + (t.scope ? ' <span class="badge">' + esc(t.scope) + '</span>' : '') + Countries.badge(t.country || (t.usa ? 'US' : '')) +
-      (fresh ? ' <span class="badge chg" title="' + esc(t.chg) + ' – Verlauf anzeigen" data-hist="' + esc(t.id) + '">' + esc(t.chgK || 'geändert') + (t.scope ? ' · ' + esc(t.scope) : '') + (t.chgK === 'verschoben' && t.movedFrom ? ' von ' + esc(t.movedFrom) : '') + '</span>' : '') +
-      (t.k2 || t.k5 ? ' <span class="badge kis" title="Kisten">' + (t.k2 ? 'K2 ×' + t.k2 : '') + (t.k2 && t.k5 ? ' · ' : '') + (t.k5 ? 'K5 ×' + t.k5 : '') + '</span>' : '') +
-      (openProb[t.kr] ? ' <span class="badge prob">Problem</span>' : '');
+    var arr = [];
+    if (t.from) arr.push('<span class="badge">aus Halle ' + esc(t.from) + '</span>');
+    if (t.scope) arr.push('<span class="badge">' + esc(t.scope) + '</span>');
+    var cb = Countries.badge(t.country || (t.usa ? 'US' : '')); if (cb) arr.push(cb);
+    if (fresh) arr.push('<span class="badge chg" title="' + esc(t.chg) + ' – Verlauf anzeigen" data-hist="' + esc(t.id) + '">' + esc(t.chgK || 'geändert') + (t.scope ? ' · ' + esc(t.scope) : '') + (t.chgK === 'verschoben' && t.movedFrom ? ' von ' + esc(t.movedFrom) : '') + '</span>');
+    if (t.k2 || t.k5) arr.push('<span class="badge kis" title="Kisten">' + (t.k2 ? 'K2 ×' + t.k2 : '') + (t.k2 && t.k5 ? ' · ' : '') + (t.k5 ? 'K5 ×' + t.k5 : '') + '</span>');
+    if (openProb[t.kr]) arr.push('<span class="badge prob">Problem</span>');
+    // A7: Position liegt auf einer Zeile, die das Hallenraster nicht kennt (z. B. nach Umbau oder Importfehler)
+    try {
+      if (t.pos && t.hall && !Halls.hasRow(t.hall, t.pos)) {
+        var letter = t.pos.charAt(0);
+        arr.push('<span class="badge warnrow" title="Reihe ' + esc(letter) + ' ist im Raster von ' + esc((Halls.get(t.hall) || {}).name || t.hall) + ' nicht angelegt – Karte zeigt diese Position nur eingeschränkt">Reihe ' + esc(letter) + '?!</span>');
+      }
+    } catch (e) { /* niemals die Liste blockieren */ }
+    // B7: Mehr als drei Badges in eine zusammengefasste Klammer (Titel zeigt den Rest)
+    if (arr.length > 3) {
+      var more = arr.slice(3).map(function (x) { return x.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }).join(' · ');
+      return ' ' + arr.slice(0, 3).join(' ') + '<span class="badge more" title="' + esc(more) + '">+' + (arr.length - 3) + '</span>';
+    }
+    return ' ' + arr.join(' ');
   }
   // ---------- Verlauf einer KR (grafisch statt als Fließtext) ----------
   // Verlauf = frühere Stände (t.hist, je Import angehängt) plus der aktuelle Stand als letzter Schritt
@@ -1689,7 +1721,7 @@
     var dr = e.target.closest('button[data-devrm]');
     if (dr) {
       var pr = dr.dataset.devrm.split('|');
-      if (confirm('Dieses Gerät zurücksetzen? Es verliert den Zugang und muss sich neu mit dem Code anmelden.')) Account.removeDevice(Store.get(), pr[0], pr[1]).catch(function () { toast('Zurücksetzen fehlgeschlagen'); });
+      Util.armTap(dr, function () { Account.removeDevice(Store.get(), pr[0], pr[1]).catch(function () { toast('Zurücksetzen fehlgeschlagen'); }); });
       return;
     }
     var sc = e.target.closest('button[data-setcode]');

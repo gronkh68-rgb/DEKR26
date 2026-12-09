@@ -59,7 +59,7 @@ window.Chat = (function () {
       '<div class="chat-head"><button type="button" class="btn-sm chat-back" aria-label="Zurück">‹</button><span class="chat-av"></span><b class="chat-title"></b></div>' +
       '<div class="chat-msgs"></div>' +
       '<form class="chat-input"><textarea rows="1" maxlength="300" placeholder="Nachricht schreiben …" enterkeyhint="send"></textarea>' +
-      '<button type="submit" class="btn-main" aria-label="Senden">➤</button></form></div>';
+      '<button type="submit" class="btn-main" aria-label="Senden">➤</button><small class="chat-count" aria-live="off"></small></form></div>';
     var listEl = root.querySelector('.chat-list'), conv = root.querySelector('.chat-conv'),
       msgsEl = root.querySelector('.chat-msgs'), ta = root.querySelector('textarea'), form = root.querySelector('form');
 
@@ -131,14 +131,22 @@ window.Chat = (function () {
       var text = ta.value.trim();
       if (!text || !open) return;
       ta.disabled = true;
-      cfg.send(text, open).then(function () { ta.value = ''; ta.style.height = ''; }).catch(function () { /* Meldung durch die Seite */ })
+      cfg.send(text, open).then(function () { ta.value = ''; ta.style.height = ''; count(); }).catch(function () { /* Meldung durch die Seite */ })
         .then(function () { ta.disabled = false; try { ta.focus(); } catch (e) { /* ignorieren */ } });
     }
-    form.onsubmit = function (e) { e.preventDefault(); submit(); };
+    // B8: Zeichenzähler neben dem Senden-Knopf
+    var countEl = root.querySelector('.chat-count');
+    function count() {
+      if (countEl) countEl.textContent = ta.value.length ? ta.value.length + '/300' : '';
+      // B9: Nach dem Leeren die Höhe zurücksetzen (iOS/WebView behalten sonst die alte Höhe)
+      ta.style.height = 'auto';
+      ta.style.height = Math.min(110, ta.scrollHeight) + 'px';
+    }
     ta.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); submit(); }
     });
-    ta.addEventListener('input', function () { ta.style.height = 'auto'; ta.style.height = Math.min(110, ta.scrollHeight) + 'px'; });
+    form.onsubmit = function (e) { e.preventDefault(); submit(); };
+    ta.addEventListener('input', function () { ta.style.height = 'auto'; ta.style.height = Math.min(110, ta.scrollHeight) + 'px'; count(); });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && lastState && open) renderConv(lastState); });
     return { render: render, openChat: openChat, isOpen: function () { return open; }, close: function () { open = ''; } };
   }
