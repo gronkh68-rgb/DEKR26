@@ -386,6 +386,19 @@
       $('dashNew').hidden = true; $('dashAll').hidden = true; $('dashMap').hidden = false;
     }
   }
+  // Segment-Balken je Tag (nur im Cyber-Design sichtbar): cyan „bereit", grün „abgeschlossen" – wie in app.js
+  function segHtml(done, closed, total) {
+    if (!total) return '';
+    var n = Math.min(total, 12);
+    var fDone = Math.round(done / total * n), fClosed = Math.min(Math.round(closed / total * n), fDone);
+    var h = '';
+    for (var i = 0; i < n; i++) {
+      if (i < fClosed) h += '<i class="on closed"></i>';
+      else if (i < fDone) h += '<i class="on"></i>';
+      else h += '<i></i>';
+    }
+    return '<span class="segs" aria-hidden="true">' + h + '</span>';
+  }
   function renderAllList(state) {
     if ($('dashAll').hidden) return;
     var q = $('allFilter').value.trim().toLowerCase();
@@ -400,9 +413,15 @@
       return (t.kr + ' ' + (t.pos ? Halls.label(t.hall, t.pos) : '') + ' ' + (t.scope || '') + (t.usa ? ' usa' : '') + ' ' + (t.country || '') + ' ' + (t.country ? Countries.name(t.country) : '')).toLowerCase().indexOf(q) >= 0;
     }).sort(function (a, b) { return a.week < b.week ? -1 : a.week > b.week ? 1 : a.day - b.day; });
     var html = '<div class="empty" style="margin-bottom:6px">' + (dashTab === 'week' ? 'KW ' + thisWeek.split('-W')[1] + ' · ' : 'Ab dieser Woche · ') + list.length + ' Einträge · ' + list.filter(function (t) { return t.done; }).length + ' fertig</div>', last = '';
-    list.slice(0, 300).forEach(function (t) {
+    list.slice(0, 300).forEach(function (t, i) {
       var key = t.week + '-' + t.day;
-      if (key !== last) { html += '<div class="daysep">KW ' + esc(t.week.split('-W')[1]) + ' · ' + esc(Util.DAYS[t.day]) + ' ' + esc(Util.dayDate(t.week, t.day)) + '</div>'; last = key; }
+      if (key !== last) {
+        var dayTasks = list.filter(function (x) { return x.week === t.week && x.day === t.day; });
+        var done = dayTasks.filter(function (x) { return x.done; }).length, closed = dayTasks.filter(function (x) { return x.closed; }).length;
+        html += '<div class="daysep">KW ' + esc(t.week.split('-W')[1]) + ' · ' + esc(Util.DAYS[t.day]) + ' ' + esc(Util.dayDate(t.week, t.day)) +
+          '<span style="float:right">' + segHtml(done, closed, dayTasks.length) + done + '/' + dayTasks.length + '</span></div>';
+        last = key;
+      }
       html += '<div class="krrow' + (t.closed ? ' closed' : t.done ? ' ok' : '') + '" data-id="' + esc(t.id) + '"><span><b>KR ' + esc(t.kr) + '</b>' +
         (t.scope ? ' <span class="badge">' + esc(t.scope) + '</span>' : '') + Countries.badge(t.country || (t.usa ? 'US' : '')) +
         (probs[t.kr] ? ' <span class="badge prob">Problem</span>' : '') +
@@ -808,8 +827,6 @@
           (fin ? '' : '<span class="acts">' + (o.status === 'offen' ? '<button data-oid="' + id + '" data-st="angenommen">Annehmen</button>' : '') +
             '<button class="btn-ok" data-oid="' + id + '" data-st="erledigt">Erledigt</button></span>') + '</div>';
       }).join('') : '<div class="empty">Keine Bestellungen.</div>';
-    } else if (view === 'kisten') {
-      renderKisten(s);
     } else if (view === 'problems') {
       var pids = Object.keys(s.problems).sort(function (a, b) { return s.problems[b].t - s.problems[a].t; }).slice(0, 40);
       pids.sort(function (a, b) { return (s.problems[a].status !== 'offen') - (s.problems[b].status !== 'offen'); });

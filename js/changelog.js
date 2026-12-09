@@ -1,5 +1,10 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.62', d: '09.12.2026', items: [
+    'Handy: KR-Aktionsfenster (Bereit/Problem/Kisten) öffnet jetzt als Bottom-Sheet von unten statt als Box in der Mitte.',
+    'Beipack-Reiter: große KR-Eingabe, besser mit dem Daumen zu treffen.',
+    'Handy-Dashboard „Diese Woche"/„Alle KR": Tageskopf zeigt jetzt den zweifarbigen Fortschrittsbalken (bereit/abgeschlossen) wie am PC.'
+  ] },
   { v: '2.61', d: '09.12.2026', items: [
     'Ladeanimation beim Start/Neuladen: statt dem ruckeligen Reinpoppen der Oberfläche deckt jetzt ein kurzer Ladebildschirm die Seite ab, bis die ersten Daten da sind.',
     'Handy: Kisten (jetzt K1/K2/K5/Flach) sind kein eigener Reiter mehr, sondern direkt im KR-Fenster (bei „Diese Woche"/„Alle KR") zusammen mit Bereit/Problem/Abschließen.',
