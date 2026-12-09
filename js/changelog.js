@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.56', d: '09.12.2026', items: [
+    'Klick auf eine KR-Karte wählt sie jetzt überall auf der Karte aus (nicht mehr nur über das kleine Positionsfeld).'
+  ] },
   { v: '2.55', d: '09.12.2026', items: [
     'Status-QR: mehrere Blanko-Codes auf einmal anlegen (noch keiner KR zugewiesen, später per „Neu zuweisen" belegen).',
     'Druckbogen für mehrere Status-QR auf einmal, 100×100 mm je Code (passend auf 10×10-cm-Platten), mit freigehaltenem Streifen oben für den Tacker.'
