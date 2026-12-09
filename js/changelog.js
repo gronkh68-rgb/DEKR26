@@ -1,5 +1,9 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.59', d: '09.12.2026', items: [
+    'Status-QR-Scan bestätigt jetzt sofort beim Öffnen – keine Eingabe, kein Knopf mehr, einfach nur „Bestätigt".',
+    'Status-QR-Liste im Dashboard und am Handy zeigt jetzt auch die ID je Code.'
+  ] },
   { v: '2.58', d: '09.12.2026', items: [
     'Status-QR-Kacheln (Einzelkarte und Druckbogen) stark vereinfacht: rundum freier Rand für den Tacker statt nur oben, kein Titeltext mehr – nur QR-Code und ID.'
   ] },

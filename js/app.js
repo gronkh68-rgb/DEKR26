@@ -506,7 +506,7 @@
     }).join('');
     var list = StatusQr.list(state);
     $('sqrList').innerHTML = list.length ? list.map(function (q) {
-      return '<div class="sqr-row"><b>KR ' + esc(q.kr) + '</b> ' + sqrStatusHtml(q) +
+      return '<div class="sqr-row"><b>KR ' + esc(q.kr) + '</b> <span style="color:var(--dim)">ID-' + esc(String(q.id || '').slice(-6).toUpperCase()) + '</span> ' + sqrStatusHtml(q) +
         '<span class="acts"><button type="button" class="btn-sm" data-sqrcard="' + esc(q.id) + '">Karte</button>' +
         '<button type="button" class="btn-sm" data-sqrre="' + esc(q.id) + '">Neu zuweisen</button>' +
         '<button type="button" class="btn-sm btn-warn" data-sqrdel="' + esc(q.id) + '">Löschen</button></span></div>';

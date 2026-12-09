@@ -68,7 +68,7 @@ window.AdminM = (function () {
     return c ? '✔ bestätigt ' + Util.time(c.at) + (c.by ? ' · ' + esc(c.by) : '') : 'offen';
   }
   function sqrRow(q) {
-    return '<div class="acct-line" data-sqrid="' + esc(q.id) + '"><b>KR ' + esc(q.kr) + '</b> · ' + sqrStatus(q) + '</div>' +
+    return '<div class="acct-line" data-sqrid="' + esc(q.id) + '"><b>KR ' + esc(q.kr) + '</b> · ID-' + esc(String(q.id || '').slice(-6).toUpperCase()) + ' · ' + sqrStatus(q) + '</div>' +
       '<div class="qr-add"><button type="button" class="btn-sm" data-sqrcard="' + esc(q.id) + '">QR zeigen</button>' +
       '<button type="button" class="btn-sm" data-sqrre="' + esc(q.id) + '">Neu zuweisen</button>' +
       '<button type="button" class="btn-sm btn-warn" data-sqrdel="' + esc(q.id) + '">Löschen</button></div>';

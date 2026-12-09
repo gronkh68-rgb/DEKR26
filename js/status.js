@@ -12,32 +12,25 @@
   if (!Store.remote) { show(HEAD + '<div class="sq-note sq-bad">Diese Seite braucht eine gemeinsame Datenbank.</div>'); return; }
   if (!id) { show(HEAD + '<div class="sq-note sq-bad">Kein Code angegeben.</div>'); return; }
 
+  // Keine Eingabe, kein Knopf: das Scannen selbst ist die Bestätigung. Jeder, der den Code kennt,
+  // kann bestätigen (serverseitig durch die aktuelle Generation vor doppeltem/veraltetem Scan geschützt).
   function load() {
+    show(HEAD + '<div class="sq-note">Bestätige …</div>');
     Store.raw('/sqr/' + id).then(function (r) { return r.ok ? r.json() : null; }).then(function (q) {
       if (!q) { show(HEAD + '<div class="sq-note sq-bad">Dieser Code ist nicht mehr gültig.</div>'); return; }
       var c = q.g && q.g[q.gen];
       if (c) {
-        show('<div class="sq-ok">✔</div><h1>Bereits bestätigt</h1><div class="sq-kr">KR ' + esc(q.kr) + '</div><div class="sq-note">Bestätigt am ' +
-          esc(new Date(c.at).toLocaleString('de-DE')) + (c.by ? ' von ' + esc(c.by) : '') + '</div>');
+        show('<div class="sq-ok">✔</div><h1>Bestätigt</h1><div class="sq-note">Bestätigt am ' +
+          esc(new Date(c.at).toLocaleString('de-DE')) + '</div>');
         return;
       }
-      show(HEAD + '<div class="sq-kr">KR ' + esc(q.kr) + '</div>' +
-        '<div class="sq-note">Bestätigen, dass diese Sendung angekommen bzw. abgeholt ist.</div>' +
-        '<input id="sqBy" maxlength="40" placeholder="Name/Firma (optional)" autocomplete="off">' +
-        '<button class="btn-main" id="sqGo" style="width:100%">Jetzt bestätigen</button>' +
-        '<div class="sq-note sq-bad" id="sqErr"></div>');
-      $('sqGo').onclick = function () {
-        $('sqGo').disabled = true;
-        var by = ($('sqBy').value || '').trim().slice(0, 40);
-        Store.raw('/sqr/' + id + '/g/' + q.gen, { method: 'PUT', body: JSON.stringify({ at: Date.now(), by: by || null }) }).then(function (r) {
-          if (!r.ok) throw new Error(r.status === 403 ? 'Dieser Code wurde inzwischen schon bestätigt oder neu zugewiesen. Bitte neu laden.' : 'Keine Verbindung, bitte erneut versuchen.');
-          window.Push.send('', 'Status-QR bestätigt', 'KR ' + q.kr + ' bestätigt' + (by ? ' von ' + by : '') + ' (Status-QR)', 3, ['white_check_mark']);
-          show('<div class="sq-ok">✔</div><h1>Bestätigt</h1><div class="sq-kr">KR ' + esc(q.kr) + '</div><div class="sq-note">Danke, die Bestätigung wurde gespeichert.</div>');
-        }).catch(function (e) {
-          $('sqGo').disabled = false;
-          $('sqErr').textContent = (e && e.message) || 'Fehler, bitte erneut versuchen.';
-        });
-      };
+      Store.raw('/sqr/' + id + '/g/' + q.gen, { method: 'PUT', body: JSON.stringify({ at: Date.now() }) }).then(function (r) {
+        if (!r.ok) throw new Error(r.status === 403 ? 'Dieser Code wurde inzwischen schon bestätigt oder neu zugewiesen.' : 'Keine Verbindung.');
+        window.Push.send('', 'Status-QR bestätigt', 'KR ' + q.kr + ' bestätigt (Status-QR)', 3, ['white_check_mark']);
+        show('<div class="sq-ok">✔</div><h1>Bestätigt</h1>');
+      }).catch(function (e) {
+        show(HEAD + '<div class="sq-note sq-bad">' + esc((e && e.message) || 'Fehler, bitte neu laden.') + '</div>');
+      });
     }).catch(function () { show(HEAD + '<div class="sq-note sq-bad">Keine Verbindung – bitte Internet prüfen und neu laden.</div>'); });
   }
   load();
