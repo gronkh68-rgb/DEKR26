@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.64', d: '09.12.2026', items: [
+    'Fix: Auf Android (Chrome) wurde Text auf der Handy-Seite teils stark und unregelmäßig vergrößert angezeigt ("Schriftgrößen-Hochskalierung" des Browsers) – musste man manuell rauszoomen. Jetzt deaktiviert, Schriftgrößen stimmen wieder mit dem Design überein.'
+  ] },
   { v: '2.63', d: '09.12.2026', items: [
     'Fix: Eingabefelder am Handy waren teils unter 16px – dadurch zoomte iOS Safari beim Antippen rein und die Seite blieb verzoomt/verrutscht. Jetzt überall mindestens 16px.',
     'Fix: Kisten-Zähler (K1/K2/K5/Flach) im KR-Fenster – das Label „Flach" überlappte den Minus-Knopf auf schmalen Screens.'
