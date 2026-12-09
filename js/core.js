@@ -389,7 +389,7 @@ window.Store = (function () {
   function norm(s) {
     var vis = seeTasks((s && s.tasks) || {}, (s && s.qrs) || {});   // tasksAll: auch die per Ansichtsfilter ausgeblendeten (für Import und Abgleich)
     return { tasks: viewTasks(vis), tasksAll: vis, msgs: (s && s.msgs) || {}, layout: (s && s.layout) || {}, qrs: (s && s.qrs) || {},
-      orders: (s && s.orders) || {}, problems: (s && s.problems) || {}, podests: (s && s.podests) || {},
+      orders: (s && s.orders) || {}, problems: (s && s.problems) || {}, podests: (s && s.podests) || {}, sqr: (s && s.sqr) || {},
       settings: (s && s.settings) || {}, logins: (s && s.logins) || {} };
   }
   function emit() { subs.forEach(function (f) { f(state); }); }
@@ -744,6 +744,10 @@ window.Store = (function () {
     setProblem: function (id, p) { return one('problems', id, p); },
     setPodest: function (id, p) { return one('podests', id, p); },
     setQr: function (id, q) { return one('qrs', id, q); },
+    // Status-QR (siehe js/sqr.js): ein wiederverwendbarer QR-Code, der ohne Anmeldung eine KR bestätigt
+    setSqr: function (id, q) { return one('sqr', id, q); },
+    updateSqr: function (id, f) { return upd('sqr', id, f); },
+    removeSqr: function (id) { return one('sqr', id, null); },
     // Gibt die ID der Nachricht zurück
     addMsg: function (m) {
       m.t = Date.now();

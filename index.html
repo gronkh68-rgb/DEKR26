@@ -38,7 +38,7 @@
   </header>
   <main class="cols">
     <section class="col">
-      <div class="col-title orb"><span>KR / Woche</span><span><button class="btn-sm" id="allToggle">Alle KR</button> <button class="btn-sm" id="chgOpen">Übersicht<span class="cnt" id="chgCnt" hidden></span></button> <button class="btn-sm" data-p="d_plan" id="impOpen">Import</button> <button class="btn-sm" data-p="d_plan" id="planToggle">+ KR</button></span></div>
+      <div class="col-title orb"><span>KR / Woche</span><span><button class="btn-sm" id="allToggle">Alle KR</button> <button class="btn-sm" id="chgOpen">Übersicht<span class="cnt" id="chgCnt" hidden></span></button> <button class="btn-sm" data-p="d_plan" id="impOpen">Import</button> <button class="btn-sm" data-p="d_plan" id="sqrOpen">Status-QR</button> <button class="btn-sm" data-p="d_plan" id="planToggle">+ KR</button></span></div>
       <form class="card plan" id="plan" hidden>
         <div class="kr-in"><span>KR</span><input id="pKr" autocapitalize="characters" placeholder="Nummer" required></div>
         <div class="row">
@@ -241,6 +241,18 @@
     <div class="empty no-print">Im Druckdialog „Hintergrundgrafiken“ einschalten. Die Karte wird 105 mm breit (A6) gedruckt, bei A6-Papier füllt sie die Seite, bei A4 steht sie oben mittig.</div>
   </div>
 </div>
+<div class="modal" id="sqrModal" hidden>
+  <div class="modal-box" style="max-width:640px">
+    <div class="col-title orb"><span>Status-QR</span><button class="btn-sm" id="sqrClose">Schließen</button></div>
+    <div class="empty">Ein druckbarer QR-Code für genau eine KR. Scannen (ohne Anmeldung) zeigt „Bestätigt" und erzeugt hier eine Nachricht – die KR selbst wird dabei nicht verändert. Lässt sich beliebig oft neu zuweisen, ohne den Code neu zu drucken.</div>
+    <form class="qr-add" id="sqrForm">
+      <input id="sqrKr" list="sqrKrList" autocapitalize="characters" autocomplete="off" placeholder="KR-Nummer" required>
+      <datalist id="sqrKrList"></datalist>
+      <button class="btn-main" type="submit">Erstellen</button>
+    </form>
+    <div id="sqrList" class="sqr-list"></div>
+  </div>
+</div>
 <div class="modal" id="histModal" hidden>
   <div class="modal-box" style="max-width:720px">
     <div class="col-title orb no-print"><span id="histTitle">Verlauf</span><button class="btn-sm" id="histClose">Schließen</button></div>
@@ -271,6 +283,7 @@
 <script src="js/halls.js?v=dfdf5e5"></script>
 <script src="js/core.js?v=dfdf5e5"></script>
 <script src="js/qrcode.js?v=dfdf5e5"></script>
+<script src="js/sqr.js?v=dfdf5e5"></script>
 <script src="js/account.js?v=dfdf5e5"></script>
 <script src="js/chat.js?v=dfdf5e5"></script>
 <script src="js/login.js?v=dfdf5e5"></script>

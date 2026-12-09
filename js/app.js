@@ -494,6 +494,49 @@
     setTimeout(done, 60000);
   };
 
+  // ---------- Status-QR: druckbarer, wiederverwendbarer Bestätigungs-Code für eine KR ----------
+  function sqrStatusHtml(q) {
+    var c = StatusQr.current(q);
+    return c ? '<span class="st ok">✔ bestätigt ' + esc(Util.time(c.at)) + (c.by ? ' · ' + esc(c.by) : '') + '</span>' : '<span class="st open">offen</span>';
+  }
+  function renderSqr(state) {
+    if ($('sqrModal').hidden) return;
+    $('sqrKrList').innerHTML = StatusQr.openKrs(state).map(function (t) {
+      return '<option value="' + esc(t.kr) + '">KR ' + esc(t.kr) + (t.pos ? ' · ' + esc(Halls.label(t.hall, t.pos)) : '') + (t.scope ? ' (' + esc(t.scope) + ')' : '') + '</option>';
+    }).join('');
+    var list = StatusQr.list(state);
+    $('sqrList').innerHTML = list.length ? list.map(function (q) {
+      return '<div class="sqr-row"><b>KR ' + esc(q.kr) + '</b> ' + sqrStatusHtml(q) +
+        '<span class="acts"><button type="button" class="btn-sm" data-sqrcard="' + esc(q.id) + '">Karte</button>' +
+        '<button type="button" class="btn-sm" data-sqrre="' + esc(q.id) + '">Neu zuweisen</button>' +
+        '<button type="button" class="btn-sm btn-warn" data-sqrdel="' + esc(q.id) + '">Löschen</button></span></div>';
+    }).join('') : '<div class="empty">Noch kein Status-QR angelegt.</div>';
+  }
+  $('sqrOpen').onclick = function () { $('sqrModal').hidden = false; renderSqr(Store.get()); };
+  $('sqrClose').onclick = function () { $('sqrModal').hidden = true; };
+  $('sqrForm').onsubmit = function (e) {
+    e.preventDefault();
+    var kr = Util.normKr($('sqrKr').value);
+    if (!kr) return;
+    StatusQr.create(kr, Util.getName()).then(function (id) { $('sqrKr').value = ''; renderSqr(Store.get()); showSqrCard(id); }).catch(function () { toast('Anlegen fehlgeschlagen'); });
+  };
+  $('sqrList').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.sqrcard) showSqrCard(b.dataset.sqrcard);
+    else if (b.dataset.sqrre) {
+      var q = Store.get().sqr[b.dataset.sqrre];
+      if (!q) return;
+      var kr = window.prompt('Neue KR-Nummer für diesen Status-QR (der gedruckte Code bleibt derselbe):', q.kr);
+      if (kr == null) return;
+      kr = Util.normKr(kr);
+      if (!kr) return;
+      StatusQr.reassign(Store.get(), b.dataset.sqrre, kr, Util.getName()).then(function () { renderSqr(Store.get()); toast('Neu zugewiesen: KR ' + kr); }).catch(function (x) { toast((x && x.message) || 'Fehlgeschlagen'); });
+    } else if (b.dataset.sqrdel) {
+      Util.armTap(b, function () { StatusQr.remove(b.dataset.sqrdel).then(function () { renderSqr(Store.get()); }).catch(function () { toast('Löschen fehlgeschlagen'); }); });
+    }
+  });
+
   // ---------- Linke Spalte ----------
   // Tage ein-/ausklappen und ausblenden (im Browser gemerkt). Standard: nur der heutige Tag ist offen.
   var DAYS_KEY = 'dekr26_days';
@@ -753,6 +796,7 @@
           fresh[m.id] = 1;
           if (m.type === 'done' || m.type === 'problem') { toast(m.text); Sound.play(m.type); }
           if (m.type === 'import') { toast(m.text); Sound.play('import'); }
+          if (m.type === 'sqr') { toast(m.text); Sound.play('done'); }
           if (m.type === 'done' && m.kr && !editing) focusHall = m.kr;
         }
       });
@@ -960,6 +1004,8 @@
     Countries.use((state.settings || {}).countries);
     renderMipp(state);
     renderAccount(state);
+    StatusQr.watch(state);
+    renderSqr(state);
     openProb = {};
     Object.keys(state.problems).forEach(function (id) { if (state.problems[id].status === 'offen') openProb[state.problems[id].kr] = 1; });
     $('cOrd').textContent = openOrderIds(state).length || '';
@@ -1689,19 +1735,44 @@
       '<div class="pc-foot"><span>ID-' + esc(String(q.id || '').slice(-6).toUpperCase()) + '</span><span>' + esc(location.host) + '</span></div>' +
       '<i class="pc-c c1"></i><i class="pc-c c2"></i><i class="pc-c c3"></i><i class="pc-c c4"></i></div>';
   }
-  var cardId = '';
+  var cardId = '', cardKind = 'acc';
   function showCard(id) {
     var q = Store.get().qrs[id];
     if (!q) return;
-    cardId = id;
+    cardId = id; cardKind = 'acc';
     $('cardBox').innerHTML = cardHtml(Object.assign({ id: id }, q));
+    $('cardModal').hidden = false;
+  }
+  // Druckbare Karte eines Status-QR: dieselbe Druckvorrichtung wie bei Accountkarten, ohne KR-Angabe
+  // (der gedruckte Code bleibt unverändert, auch wenn die Zuordnung später neu gesetzt wird).
+  function sqrCardHtml(q) {
+    var qr = qrcode(0, 'M');
+    qr.addData(StatusQr.url(q.id));
+    qr.make();
+    return '<div class="pcard' + ($('cardDark').checked ? '' : ' light') + '">' +
+      '<svg class="pc-frame" viewBox="0 0 100 140" preserveAspectRatio="none" aria-hidden="true"><polygon points="1,1 88,1 99,12 99,139 12,139 1,128" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>' +
+      '<div class="pc-top"><b>DEUKRO26</b><span>STATUS-QR</span></div>' +
+      '<div class="pc-hz"></div>' +
+      '<div class="pc-name">Status-QR</div>' +
+      '<div class="pc-func">Wiederverwendbar – Zuordnung im Dashboard änderbar</div>' +
+      '<div class="pc-qr">' + qr.createSvgTag(4, 2) + '</div>' +
+      '<div class="pc-scan">&#9654; MIT DER HANDY-KAMERA SCANNEN</div>' +
+      '<div class="pc-bar"></div>' +
+      '<div class="pc-foot"><span>ID-' + esc(String(q.id || '').slice(-6).toUpperCase()) + '</span><span>' + esc(location.host) + '</span></div>' +
+      '<i class="pc-c c1"></i><i class="pc-c c2"></i><i class="pc-c c3"></i><i class="pc-c c4"></i></div>';
+  }
+  function showSqrCard(id) {
+    var q = Store.get().sqr[id];
+    if (!q) return;
+    cardId = id; cardKind = 'sqr';
+    $('cardBox').innerHTML = sqrCardHtml(Object.assign({ id: id }, q));
     $('cardModal').hidden = false;
   }
   $('qrGrid').addEventListener('click', function (e) {
     var b = e.target.closest('button[data-card]');
     if (b) showCard(b.dataset.card);
   });
-  $('cardDark').onchange = function () { if (cardId) showCard(cardId); };
+  $('cardDark').onchange = function () { if (!cardId) return; if (cardKind === 'sqr') showSqrCard(cardId); else showCard(cardId); };
   $('cardClose').onclick = function () { $('cardModal').hidden = true; };
   $('cardPrint').onclick = function () {
     document.body.classList.add('print-card');

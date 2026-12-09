@@ -1,5 +1,10 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.54', d: '09.12.2026', items: [
+    'Neu: Status-QR (Dashboard und mobiler Admin). Ein druckbarer QR-Code für genau eine KR – wer ihn scannt, braucht keine Anmeldung, bekommt „Bestätigt" zu sehen, und im Dashboard kommt eine Nachricht an. Die KR selbst wird dabei nicht verändert.',
+    'Status-QR lässt sich beliebig oft neu zuweisen (andere KR), ohne den gedruckten Code neu zu drucken.',
+    'Beim Anlegen/Neuzuweisen schlägt eine Liste offene (nicht abgeschlossene) KR vor.'
+  ] },
   { v: '2.53', d: '09.12.2026', items: [
     'Wiederanmeldung mit dem eigenen Code nimmt den Platz am PC/Handy jetzt selbst ein – der Admin muss nicht mehr von Hand freigeben.',
     'Freigabe-Wartescreen zeigt Uhrzeit der Anfrage und hat einen Abbrechen-Knopf; erneutes Anfragen registriert keinen zweiten Eintrag.',

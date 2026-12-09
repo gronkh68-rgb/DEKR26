@@ -62,6 +62,39 @@ window.AdminM = (function () {
       '<div class="admqr-url">' + esc(link(q)) + '</div>' +
       '</div></div>';
   }
+  // Status-QR (siehe js/sqr.js): druckbarer, wiederverwendbarer Bestätigungs-Code für eine KR
+  function sqrStatus(q) {
+    var c = StatusQr.current(q);
+    return c ? '✔ bestätigt ' + Util.time(c.at) + (c.by ? ' · ' + esc(c.by) : '') : 'offen';
+  }
+  function sqrRow(q) {
+    return '<div class="acct-line" data-sqrid="' + esc(q.id) + '"><b>KR ' + esc(q.kr) + '</b> · ' + sqrStatus(q) + '</div>' +
+      '<div class="qr-add"><button type="button" class="btn-sm" data-sqrcard="' + esc(q.id) + '">QR zeigen</button>' +
+      '<button type="button" class="btn-sm" data-sqrre="' + esc(q.id) + '">Neu zuweisen</button>' +
+      '<button type="button" class="btn-sm btn-warn" data-sqrdel="' + esc(q.id) + '">Löschen</button></div>';
+  }
+  function sqrSection(state) {
+    var list = StatusQr.list(state);
+    return '<details class="adm-acc" id="admSqrBox" data-id="sqr"' + (openIds.sqr ? ' open' : '') + '><summary><b>Status-QR</b></summary><div class="adm-body" id="admSqr">' +
+      '<div class="empty">Druckbarer QR für eine KR; Scannen (ohne Anmeldung) zeigt „Bestätigt" und meldet sich hier. Zuordnung jederzeit neu setzbar, ohne neu zu drucken.</div>' +
+      '<form id="admSqrNew" class="form" style="margin:8px 0"><input class="full-in" id="admSqrKr" list="admSqrKrList" autocapitalize="characters" autocomplete="off" placeholder="KR-Nummer" required>' +
+      '<datalist id="admSqrKrList">' + StatusQr.openKrs(state).map(function (t) { return '<option value="' + esc(t.kr) + '">KR ' + esc(t.kr) + (t.pos ? ' · ' + esc(Halls.label(t.hall, t.pos)) : '') + '</option>'; }).join('') + '</datalist>' +
+      '<button class="btn-main">Erstellen</button></form>' +
+      (list.length ? list.map(sqrRow).join('') : '<div class="empty">Noch kein Status-QR angelegt.</div>') +
+      '</div></details>';
+  }
+  function sqrCardModal(q) {
+    var qr = qrcode(0, 'M');
+    qr.addData(StatusQr.url(q.id));
+    qr.make();
+    return '<div class="admqr-back" id="sqrqBack"><div class="admqr-box">' +
+      '<div class="admqr-head"><b>Status-QR · KR ' + esc(q.kr) + '</b><button type="button" class="btn-sm no-print" id="sqrqClose">Schließen</button></div>' +
+      '<div class="admqr-qr">' + qr.createSvgTag(4, 2) + '</div>' +
+      '<div class="admqr-sub">&#9654; Mit der Handy-Kamera scannen: bestätigt KR ' + esc(q.kr) + ', keine Anmeldung nötig</div>' +
+      '<div class="admqr-url">' + esc(StatusQr.url(q.id)) + '</div>' +
+      '<button type="button" class="btn-main no-print" id="sqrqPrint" style="margin-top:10px">Drucken</button>' +
+      '</div></div>';
+  }
   function accCard(q) {
     var pm = permsOf(q);
     return '<details class="adm-acc" data-id="' + esc(q.id) + '"' + (openIds[q.id] ? ' open' : '') + '><summary><b>' + esc(q.name || '?') + '</b>' +
@@ -94,6 +127,7 @@ window.AdminM = (function () {
       '<div class="qr-add" style="margin:8px 0"><b style="flex:1">Accounts (' + acc.length + ')</b>' + (noCode ? '<button type="button" class="btn-sm" id="admAllCodes">Codes erzeugen (' + noCode + ')</button>' : '') + '</div>' +
       (acc.length ? acc.map(accCard).join('') : '<div class="empty">Noch keine Accounts.</div>') +
       (guests.length ? '<div class="qr-add" style="margin:14px 0 8px"><b>Gäste (' + guests.length + ')</b></div>' + guests.map(accCard).join('') : '') +
+      sqrSection(state) +
       '<details class="adm-acc" id="admCtyBox" style="margin-top:14px"' + (openIds.cty ? ' open' : '') + '><summary><b>Länder und Punkte</b></summary><div class="adm-body" id="admCty"></div></details>';
     CtyEdit.mount(root.querySelector('#admCty'));
   }
@@ -108,6 +142,18 @@ window.AdminM = (function () {
     if (bound === root) return;
     bound = root;
     root.addEventListener('submit', function (e) {
+      if (e.target.id === 'admSqrNew') {
+        e.preventDefault();
+        var skr = Util.normKr(document.getElementById('admSqrKr').value);
+        if (!skr) return;
+        StatusQr.create(skr, Util.getName()).then(function (id) {
+          document.getElementById('admSqrKr').value = '';
+          render(root, Store.get());
+          toastFn('Status-QR angelegt: KR ' + skr);
+          return id;
+        }).catch(function () { toastFn('Anlegen fehlgeschlagen', true); });
+        return;
+      }
       if (e.target.id !== 'admNew') return;
       e.preventDefault();
       var name = document.getElementById('admName').value.trim();
@@ -157,6 +203,31 @@ window.AdminM = (function () {
         document.body.appendChild(wrap.firstElementChild);
         var back = document.getElementById('admqrBack');
         back.addEventListener('click', function (ev) { if (ev.target === back || ev.target.id === 'admqrClose') back.remove(); });
+      } else if (t.dataset.sqrcard) {
+        var sq = Store.get().sqr[t.dataset.sqrcard];
+        if (!sq) return;
+        var wrap2 = document.createElement('div');
+        wrap2.innerHTML = sqrCardModal(Object.assign({ id: t.dataset.sqrcard }, sq));
+        document.body.appendChild(wrap2.firstElementChild);
+        var back2 = document.getElementById('sqrqBack');
+        back2.addEventListener('click', function (ev) { if (ev.target === back2 || ev.target.id === 'sqrqClose') back2.remove(); });
+        document.getElementById('sqrqPrint').addEventListener('click', function () {
+          document.body.classList.add('print-sqrm');
+          var done = function () { document.body.classList.remove('print-sqrm'); window.removeEventListener('afterprint', done); };
+          window.addEventListener('afterprint', done);
+          window.print();
+          setTimeout(done, 60000);
+        });
+      } else if (t.dataset.sqrre) {
+        var sq2 = Store.get().sqr[t.dataset.sqrre];
+        if (!sq2) return;
+        var nkr = window.prompt('Neue KR-Nummer für diesen Status-QR (der gedruckte Code bleibt derselbe):', sq2.kr);
+        if (nkr == null) return;
+        nkr = Util.normKr(nkr);
+        if (!nkr) return;
+        StatusQr.reassign(Store.get(), t.dataset.sqrre, nkr, Util.getName()).then(function () { render(root, Store.get()); toastFn('Neu zugewiesen: KR ' + nkr); }).catch(function (x) { toastFn((x && x.message) || 'Fehlgeschlagen', true); });
+      } else if (t.dataset.sqrdel) {
+        Util.armTap(t, function () { StatusQr.remove(t.dataset.sqrdel).then(function () { render(root, Store.get()); }).catch(function () { toastFn('Löschen fehlgeschlagen', true); }); });
       } else if (t.dataset.devrm) {
         var pr = t.dataset.devrm.split('|');
         Util.armTap(t, function () { Account.removeDevice(Store.get(), pr[0], pr[1]).catch(function () { toastFn('Zurücksetzen fehlgeschlagen', true); }); });

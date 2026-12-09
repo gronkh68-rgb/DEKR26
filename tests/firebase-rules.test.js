@@ -7,7 +7,9 @@ async function t(name, p, expectOk) {
   catch (e) { fail++; console.log('  FEHLER', name, '->', String(e.message).slice(0, 140)); }
 }
 (async () => {
-  const env = await initializeTestEnvironment({ projectId: 'demo-dekr', database: { host: '127.0.0.1', port: 9000, rules: fs.readFileSync(process.env.RULES || 'firebase-rules.json', 'utf8').replace(/ADMIN_UID/g, 'ADMIN1') } });
+  // Die echte Admin-UID steht inzwischen fest im Regelwerk (statt des Platzhalters ADMIN_UID); die Tests nutzen sie direkt.
+  const ADMIN1 = 'rDGLci2tfuVMPs4mGFqRlBJkEVX2';
+  const env = await initializeTestEnvironment({ projectId: 'demo-dekr', database: { host: '127.0.0.1', port: 9000, rules: fs.readFileSync(process.env.RULES || 'firebase-rules.json', 'utf8') } });
   await env.withSecurityRulesDisabled(async ctx => {
     const db = ctx.database();
     await set(ref(db, 'qrs/acc1'), { name: 'Anna', perms: { report: 1 }, codeHash: 'H1', codeV: 2, codeInit: true, t: 1 });
@@ -52,7 +54,7 @@ async function t(name, p, expectOk) {
   await t('Aufgaben schreiben (freigegeben) erlaubt', set(ref(D1, 'tasks/y'), { kr: '2' }), true);
   await t('Einstellungen schreiben verboten', set(ref(D1, 'settings/regcode'), 'x'), false);
   console.log('Admin');
-  const A = as('ADMIN1');
+  const A = as(ADMIN1);
   await t('Admin liest alles', get(ref(A, '/')), true);
   await t('Admin setzt Platz zurück', remove(ref(A, 'qrs/acc1/dev/pc')), true);
   await t('Admin setzt Zugangscode', set(ref(A, 'settings/regcode'), 'BETRIEB'), true);
@@ -74,6 +76,21 @@ async function t(name, p, expectOk) {
   await t('Gast-Account mit Rechten-Erhöhung verboten', set(ref(D7, 'qrs/gu7/perms/podest'), 1), false);
   await t('Gast ändert eigenen Namen erlaubt', set(ref(D7, 'qrs/gu7/name'), 'Gast 2'), true);
   await t('Gast mit Code-Hash verboten', set(ref(D7, 'qrs/gu7x'), { name: 'X', guest: true, codeHash: 'H5' }), false);
+  console.log('Status-QR');
+  const D9 = as('u9');   // nicht freigegebenes, komplett fremdes Gerät: so scannt jemand den gedruckten Code
+  await t('Fremdes Gerät darf sqr/<id> lesen', get(ref(D9, 'sqr/s1')), true);
+  await t('Fremdes Gerät darf sqr/ (Liste) nicht lesen', get(ref(D9, 'sqr')), false);
+  await t('Fremdes Gerät darf keinen Status-QR anlegen', set(ref(D9, 'sqr/s1'), { kr: '9', gen: '1' }), false);
+  await t('Admin legt Status-QR an', set(ref(A, 'sqr/s1'), { kr: '9', gen: '1', created: 1 }), true);
+  await t('Bestätigen unter falscher (nicht aktueller) Generation verboten', set(ref(D9, 'sqr/s1/g/2'), { at: 2 }), false);
+  await t('Bestätigen ohne "at" verboten', set(ref(D9, 'sqr/s1/g/1'), { by: 'Spedition X' }), false);
+  await t('Bestätigen (ohne Anmeldung) unter der aktuellen Generation erlaubt', set(ref(D9, 'sqr/s1/g/1'), { at: 2, by: 'Spedition X' }), true);
+  await t('Zweite Bestätigung derselben Generation verboten', set(ref(D9, 'sqr/s1/g/1'), { at: 3 }), false);
+  await t('Fremdes Gerät darf nicht neu zuweisen', update(ref(D9, 'sqr/s1'), { kr: '9', gen: '2' }), false);
+  await t('Admin weist neu zu (neue Generation, alte Bestätigung bleibt als Verlauf)', update(ref(A, 'sqr/s1'), { kr: '7', gen: '2', updated: 5 }), true);
+  await t('Alter Scan (gen 1) kann nach Neuzuweisung nicht mehr bestätigen', set(ref(D9, 'sqr/s1/g/1'), { at: 6 }), false);
+  await t('Bestätigen der neuen Zuweisung (gen 2) erlaubt', set(ref(D9, 'sqr/s1/g/2'), { at: 6 }), true);
+  await t('Admin löscht Status-QR', remove(ref(A, 'sqr/s1')), true);
   await env.cleanup();
   console.log('\nErgebnis:', pass, 'bestanden,', fail, 'Fehler');
   process.exit(fail ? 1 : 0);

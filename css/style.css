@@ -633,3 +633,17 @@ svg.map.plan .cell-t { font-size: 15px; stroke: rgba(0,0,0,.55); stroke-width: .
 .admqr-sub { margin-top: 10px; font-size: 12.5px; }
 .admqr-code { margin-top: 8px; padding: 6px 8px; background: #ffe9a8; border: 1px dashed #8a6a3a; border-radius: 6px; font-size: 14px; }
 .admqr-url { margin-top: 8px; font-size: 10.5px; color: #5a4628; word-break: break-all; }
+/* Status-QR: Liste im Dashboard-Modal und im mobilen Admin */
+.sqr-list { display: grid; gap: 6px; margin-top: 10px; }
+.sqr-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 6px; }
+.sqr-row .st.ok { color: var(--green); }
+.sqr-row .st.open { color: var(--dim); }
+.sqr-row .acts { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+@media print {
+  body.print-sqrm .app, body.print-sqrm .toast, body.print-sqrm .modal, body.print-sqrm .lockcover, body.print-sqrm #cpBar, body.print-sqrm #cpBoot, body.print-sqrm #cpAlert, body.print-sqrm #admqrBack, body.print-sqrm #netbar { display: none !important; }
+  body.print-sqrm #sqrqBack { position: static; display: block; background: #fff; padding: 0; }
+  body.print-sqrm #sqrqBack .admqr-box { background: #fff; color: #000; border: 1px solid #000; box-shadow: none; width: auto; max-width: 100mm; margin: 6mm auto 0; }
+  body.print-sqrm #sqrqBack .admqr-qr { border-color: #000; }
+  body.print-sqrm { background: #fff !important; background-image: none !important; }
+  body.print-sqrm::after { display: none; }
+}

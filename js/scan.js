@@ -907,6 +907,7 @@
     renderMobMap(state);
     watchDone(state);
     watchImports(state);
+    StatusQr.watch(state);
     checkAcks(state);
     checkOrders(state);
     checkProblems(state);

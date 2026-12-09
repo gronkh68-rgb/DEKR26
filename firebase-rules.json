@@ -65,6 +65,18 @@
     "podests": {
       ".write": "auth != null && auth.uid === 'rDGLci2tfuVMPs4mGFqRlBJkEVX2'"
     },
+    "sqr": {
+      ".write": "auth != null && auth.uid === 'rDGLci2tfuVMPs4mGFqRlBJkEVX2'",
+      "$id": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === 'rDGLci2tfuVMPs4mGFqRlBJkEVX2'",
+        "g": {
+          "$gen": {
+            ".write": "auth != null && !data.exists() && newData.child('at').isNumber() && (!newData.child('by').exists() || (newData.child('by').isString() && newData.child('by').val().length <= 60)) && $gen === root.child('sqr').child($id).child('gen').val()"
+          }
+        }
+      }
+    },
     "settings": {
       ".write": "auth != null && auth.uid === 'rDGLci2tfuVMPs4mGFqRlBJkEVX2'"
     }
