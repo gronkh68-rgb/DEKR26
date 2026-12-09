@@ -512,6 +512,36 @@
         '<button type="button" class="btn-sm btn-warn" data-sqrdel="' + esc(q.id) + '">Löschen</button></span></div>';
     }).join('') : '<div class="empty">Noch kein Status-QR angelegt.</div>';
   }
+  // Druckbogen mit mehreren Status-QR auf einmal: 100×100 mm je Code (passend auf 10×10-cm-Holzplatten),
+  // mit freigehaltenem Streifen oben für den Tacker.
+  function sqrSheetHtml(list) {
+    if (!list.length) return '<div class="empty">Kein Status-QR vorhanden.</div>';
+    return '<div class="sqr-sheet-grid">' + list.map(function (q) {
+      var qr = qrcode(0, 'M');
+      qr.addData(StatusQr.url(q.id));
+      qr.make();
+      return '<div class="sqr-tile">' +
+        '<div class="sqr-tile-margin">· · · Rand für Tacker · · ·</div>' +
+        '<div class="sqr-tile-qr">' + qr.createSvgTag(4, 0) + '</div>' +
+        '<div class="sqr-tile-id">STATUS-QR · ID-' + esc(String(q.id || '').slice(-6).toUpperCase()) + '</div>' +
+        '</div>';
+    }).join('') + '</div>';
+  }
+  $('sqrBulkGo').onclick = function () {
+    var n = Math.max(1, Math.min(30, +$('sqrBulkN').value || 6));
+    $('sqrBulkGo').disabled = true;
+    StatusQr.createMany(n, Util.getName()).then(function () { renderSqr(Store.get()); toast(n + ' Status-QR angelegt'); })
+      .catch(function () { toast('Anlegen fehlgeschlagen'); })
+      .then(function () { $('sqrBulkGo').disabled = false; });
+  };
+  $('sqrSheetBtn').onclick = function () {
+    $('sqrSheet').innerHTML = sqrSheetHtml(StatusQr.list(Store.get()));
+    document.body.classList.add('print-sqrsheet');
+    var done = function () { document.body.classList.remove('print-sqrsheet'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+    setTimeout(done, 60000);
+  };
   $('sqrOpen').onclick = function () { $('sqrModal').hidden = false; renderSqr(Store.get()); };
   $('sqrClose').onclick = function () { $('sqrModal').hidden = true; };
   $('sqrForm').onsubmit = function (e) {

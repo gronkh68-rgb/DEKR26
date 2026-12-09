@@ -250,7 +250,13 @@
       <datalist id="sqrKrList"></datalist>
       <button class="btn-main" type="submit">Erstellen</button>
     </form>
+    <div class="qr-add">
+      <label style="display:flex;align-items:center;gap:6px">Blanko-Codes (noch keiner KR zugewiesen) <input id="sqrBulkN" type="number" min="1" max="30" value="6" style="width:60px"></label>
+      <button type="button" class="btn-sm" id="sqrBulkGo">Anlegen</button>
+      <button type="button" class="btn-sm" id="sqrSheetBtn">Mehrere drucken (10×10 cm, Tacker-Rand)</button>
+    </div>
     <div id="sqrList" class="sqr-list"></div>
+    <div id="sqrSheet" class="print-only sqr-sheet"></div>
   </div>
 </div>
 <div class="modal" id="histModal" hidden>

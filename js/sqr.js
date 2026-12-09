@@ -38,6 +38,17 @@ window.StatusQr = (function () {
     return Store.updateSqr(id, { kr: String(kr).trim().slice(0, 20), by: String(by || '').trim().slice(0, 40), gen: gen, updated: Date.now() });
   }
   function remove(id) { return Store.removeSqr(id); }
+  // Mehrere Blanko-Codes auf einmal anlegen (noch keiner KR zugewiesen, siehe "–"); n Stück nacheinander,
+  // damit keine zwei dieselbe Util.uid() bekommen.
+  function createMany(n, by) {
+    var ids = [], i = 0;
+    function next() {
+      if (i >= n) return Promise.resolve(ids);
+      i++;
+      return create('–', by).then(function (id) { ids.push(id); return next(); });
+    }
+    return next();
+  }
 
   // Ein offenes Dashboard merkt sich den letzten bekannten Bestätigungsstand und meldet jede neue
   // Bestätigung der jeweils aktuellen Generation als Nachricht (Feed/Ton). Beim ersten Durchlauf nach
@@ -64,5 +75,5 @@ window.StatusQr = (function () {
     });
   }
 
-  return { list: list, current: current, openKrs: openKrs, url: url, create: create, reassign: reassign, remove: remove, watch: watch };
+  return { list: list, current: current, openKrs: openKrs, url: url, create: create, createMany: createMany, reassign: reassign, remove: remove, watch: watch };
 })();
