@@ -623,3 +623,13 @@ svg.map.plan .cell-t { font-size: 15px; stroke: rgba(0,0,0,.55); stroke-width: .
   .menu-btn { padding: 10px 6px; font-size: 13px; }
   .menu-btn .cnt { min-width: 16px; font-size: 10px; margin-left: 4px; }
 }
+/* Anmelde-QR-Popup im mobilen Admin (Größe scanbar, Backdrop) */
+.admqr-back { position: fixed; inset: 0; z-index: 95; background: rgba(0,0,0,.78); display: grid; place-items: center; padding: 16px; }
+.admqr-box { background: #f5eed7; color: #1a1408; border: 2px solid #33240f; border-radius: 10px; padding: 14px 16px; width: min(100%, 360px); text-align: center; font-family: Georgia, serif; box-shadow: 0 12px 34px rgba(0,0,0,.6); }
+.admqr-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.admqr-head b { font-size: 15px; }
+.admqr-qr { display: grid; place-items: center; background: #fff; border: 2px solid #33240f; border-radius: 6px; padding: 10px; }
+.admqr-qr svg { width: min(72vw, 240px); height: auto; }
+.admqr-sub { margin-top: 10px; font-size: 12.5px; }
+.admqr-code { margin-top: 8px; padding: 6px 8px; background: #ffe9a8; border: 1px dashed #8a6a3a; border-radius: 6px; font-size: 14px; }
+.admqr-url { margin-top: 8px; font-size: 10.5px; color: #5a4628; word-break: break-all; }

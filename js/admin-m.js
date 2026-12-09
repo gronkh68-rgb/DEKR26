@@ -45,8 +45,22 @@ window.AdminM = (function () {
     if (q.guest) return '';
     var nc = Account.newCodes()[q.id], txt = !Account.usable(q) ? 'Noch kein Code.' : q.codeInit ? (nc ? 'Startcode: <b>' + esc(nc) + '</b> (nur jetzt sichtbar)' : 'Startcode vergeben, wartet auf den eigenen Code.') : 'Eigener Code gesetzt.';
     return '<div class="acct-line">' + txt + '</div><div class="qr-add"><button type="button" class="btn-sm" data-gen="' + esc(q.id) + '">' + (Account.usable(q) ? 'Neuen Startcode' : 'Startcode erzeugen') + '</button>' +
-      '<button type="button" class="btn-sm" data-link="' + esc(q.id) + '">Profil-Link kopieren</button></div>' +
+      '<button type="button" class="btn-sm" data-link="' + esc(q.id) + '">Profil-Link kopieren</button>' +
+      (Account.usable(q) ? '<button type="button" class="btn-sm" data-showqr="' + esc(q.id) + '">Anmelde-QR zeigen</button>' : '') + '</div>' +
       '<div class="qr-add"><input class="full-in" style="margin:0;flex:1" data-codein inputmode="numeric" maxlength="10" placeholder="Eigener Startcode (6–10 Ziffern)" autocomplete="off"><button type="button" class="btn-sm" data-setcode="' + esc(q.id) + '">Setzen</button></div>';
+  }
+  // Anmelde-QR des Accounts als Karte im Popup (dasselbe Layout wie am PC, Kamera kann scannen)
+  function qrModal(q) {
+    var qr = qrcode(0, 'M');
+    qr.addData(link(q));
+    qr.make();
+    return '<div class="admqr-back" id="admqrBack"><div class="admqr-box">' +
+      '<div class="admqr-head"><b>Anmelde-QR · ' + esc(q.name || '?') + '</b><button type="button" class="btn-sm" id="admqrClose">Schließen</button></div>' +
+      '<div class="admqr-qr">' + qr.createSvgTag(4, 2) + '</div>' +
+      '<div class="admqr-sub">&#9654; Mit der Handy-Kamera scannen: \u00f6ffnet die Anmeldung mit diesem Account</div>' +
+      (Account.newCodes()[q.id] && q.codeInit ? '<div class="admqr-code">Startcode <b>' + esc(Account.newCodes()[q.id]) + '</b> (nur jetzt sichtbar)</div>' : '') +
+      '<div class="admqr-url">' + esc(link(q)) + '</div>' +
+      '</div></div>';
   }
   function accCard(q) {
     var pm = permsOf(q);
@@ -135,6 +149,14 @@ window.AdminM = (function () {
         if (!lq) return;
         var url = link(Object.assign({ id: t.dataset.link }, lq));
         try { navigator.clipboard.writeText(url).then(function () { toastFn('Link kopiert'); }, function () { window.prompt('Link kopieren:', url); }); } catch (x) { window.prompt('Link kopieren:', url); }
+      } else if (t.dataset.showqr) {
+        var qqr = Store.get().qrs[t.dataset.showqr];
+        if (!qqr || !Account.usable(qqr)) return;
+        var wrap = document.createElement('div');
+        wrap.innerHTML = qrModal(Object.assign({ id: t.dataset.showqr }, qqr));
+        document.body.appendChild(wrap.firstElementChild);
+        var back = document.getElementById('admqrBack');
+        back.addEventListener('click', function (ev) { if (ev.target === back || ev.target.id === 'admqrClose') back.remove(); });
       } else if (t.dataset.devrm) {
         var pr = t.dataset.devrm.split('|');
         Util.armTap(t, function () { Account.removeDevice(Store.get(), pr[0], pr[1]).catch(function () { toastFn('Zurücksetzen fehlgeschlagen', true); }); });
