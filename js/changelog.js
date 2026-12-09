@@ -1,5 +1,15 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.53', d: '09.12.2026', items: [
+    'Wiederanmeldung mit dem eigenen Code nimmt den Platz am PC/Handy jetzt selbst ein – der Admin muss nicht mehr von Hand freigeben.',
+    'Freigabe-Wartescreen zeigt Uhrzeit der Anfrage und hat einen Abbrechen-Knopf; erneutes Anfragen registriert keinen zweiten Eintrag.',
+    'Neuer Hinweis „Reihe ?!" an Positionen, deren Zeile das Hallenraster nicht kennt (z. B. bei Fremdimports).',
+    'Offline wird im Dashboard als deutlicher Balken angezeigt; SYNC-Ziffer färbt sich rot, wenn der Livestream stockt.',
+    'Neu: Knopf „Heute" neben der Kalenderwoche und Pfeiltasten ←/→ wechseln die Woche.',
+    'Zoom/Schrift-Leiste klappt hinter „ANSICHT" zu, mehr Platz für Inhalte.',
+    'Karten zeigen max. drei Merkmale, der Rest steckt hinter „+N"; erledigte Positionen haben ein ✓.',
+    'Chat zeigt den Zeichen-Zähler und behält auf iPhones die richtige Höhe nach dem Senden.'
+  ] },
   { v: '2.46', d: '26.11.2026', items: ['MIPP-Import-Meldungen gehen jetzt auch über ntfy raus (dasselbe Thema wie „Beipack fertig, Probleme, Überspielen“).'] },
   { v: '2.45', d: '25.11.2026', items: ['„Verschoben“-Meldungen zeigen jetzt „Tag A → B“, die Kalenderwoche nur noch, wo sie zur Unterscheidung nötig ist.', 'Das Auto-Import-Fenster des Lesezeichens lässt sich zu einem kleinen, farbigen Punkt verstecken und per Klick wieder anzeigen.'] },
   { v: '2.44', d: '24.11.2026', items: ['Seltene Lieferumfang-Werte (nicht komplett/Maschine/Schrumpftunnel) werden bei Halle 6, 7, 3 und 27 jetzt übernommen statt verworfen.'] },
