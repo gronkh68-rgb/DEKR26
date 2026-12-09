@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.60', d: '09.12.2026', items: [
+    'Status-QR-Scanseite: Design-/Farb-Umschalter entfernt, dafür ID + KR und eine kurze Terminal-Animation bis „BESTÄTIGT" – danach schließt sich die Seite nach 3 Sekunden von selbst (wo der Browser das zulässt).'
+  ] },
   { v: '2.59', d: '09.12.2026', items: [
     'Status-QR-Scan bestätigt jetzt sofort beim Öffnen – keine Eingabe, kein Knopf mehr, einfach nur „Bestätigt".',
     'Status-QR-Liste im Dashboard und am Handy zeigt jetzt auch die ID je Code.'
