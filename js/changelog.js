@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.66', d: '10.12.2026', items: [
+    'Neu: Hat eine KR laut MIPP mehrere Positionen, werden jetzt beide übernommen statt die zweite zu verwerfen – mit Warnung (Dashboard: Detail-Feld, Handy: KR-Fenster) und Knopf, eine davon zu streichen.'
+  ] },
   { v: '2.65', d: '10.12.2026', items: [
     'Fix: Große KR-Eingabe am Handy (Beipack) war deutlich größer als alle anderen Felder/Tasten – jetzt gleiche Größe wie der Rest, nur Schrift (Orbitron) bleibt betont.'
   ] },

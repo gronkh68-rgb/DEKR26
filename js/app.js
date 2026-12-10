@@ -90,6 +90,8 @@
     if (extra && extra.country) t.country = extra.country;
     if (extra && extra.from) t.from = extra.from;
     if (extra && extra.imp) t.impAt = extra.imp;
+    if (extra && extra.posAlt) t.posAlt = extra.posAlt;
+    if (extra && extra.posResolved) t.posResolved = true;
     // Verlauf: bei jeder erkannten Verschiebung/Änderung wird der vorherige Stand angehängt (höchstens die letzten 12 Einträge)
     var carryHist = (prev && prev.hist) || [];
     if (extra && extra.chg) {
@@ -313,6 +315,7 @@
     if (fresh) arr.push('<span class="badge chg" title="' + esc(t.chg) + ' – Verlauf anzeigen" data-hist="' + esc(t.id) + '">' + esc(t.chgK || 'geändert') + (t.scope ? ' · ' + esc(t.scope) : '') + (t.chgK === 'verschoben' && t.movedFrom ? ' von ' + esc(t.movedFrom) : '') + '</span>');
     if (t.k1 || t.k2 || t.k5 || t.kf) arr.push('<span class="badge kis" title="Kisten">' + kistenBadgeText(t) + '</span>');
     if (openProb[t.kr]) arr.push('<span class="badge prob">Problem</span>');
+    if (t.posAlt && t.posAlt.length) arr.push('<span class="badge warnrow" title="MIPP nennt mehrere Positionen: ' + esc([t.pos].concat(t.posAlt).join(' oder ')) + ' – bitte im Detail eine auswählen">Position?!</span>');
     // A7: Position liegt auf einer Zeile, die das Hallenraster nicht kennt (z. B. nach Umbau oder Importfehler)
     try {
       if (t.pos && t.hall && !Halls.rowKnown(t.hall, t.pos)) {
@@ -804,6 +807,14 @@
             : '<button class="btn-sm" data-p="d_status" data-act="toggle" data-id="' + esc(t.id) + '">' + (t.done ? 'Nicht bereit' : 'Bereit') + '</button> ' +
               '<button class="btn-sm btn-ok" data-p="d_close" data-act="close" data-id="' + esc(t.id) + '">Abschließen</button> ') +
           '<button class="btn-sm btn-warn" data-p="d_close" data-act="del" data-id="' + esc(t.id) + '">Löschen</button></span></div>';
+        if (t.posAlt && t.posAlt.length) {
+          html += '<div class="note">⚠ MIPP nennt mehrere Positionen für KR ' + esc(t.kr) + ': ' +
+            [t.pos].concat(t.posAlt).map(function (p) { return esc(Halls.label(t.hall, p)); }).join(' oder ') +
+            '. Bitte eine auswählen, die andere wird gestrichen: ' +
+            [t.pos].concat(t.posAlt).map(function (p) {
+              return '<button class="btn-sm" data-p="d_close" data-act="pos" data-id="' + esc(t.id) + '" data-pos="' + esc(p) + '">' + esc(Halls.label(t.hall, p)) + ' behalten</button>';
+            }).join(' ') + '</div>';
+        }
       });
     } else {
       html += '<div class="empty">Position auf der Karte oder in der Liste anklicken.</div>';
@@ -1284,6 +1295,8 @@
       p = Store.updateTask(b.dataset.id, { done: true, doneAt: t.doneAt || Date.now(), doneBy: t.doneBy || who, closed: true, closedAt: Date.now(), closedBy: who });
     } else if (b.dataset.act === 'reopen') {
       p = Store.updateTask(b.dataset.id, { closed: null, closedAt: null, closedBy: null });
+    } else if (b.dataset.act === 'pos') {
+      p = Store.updateTask(b.dataset.id, { pos: b.dataset.pos, posResolved: true, posAlt: null });
     } else {
       var nd = !t.done;
       p = Store.updateTask(b.dataset.id, { done: nd, doneAt: nd ? Date.now() : null, doneBy: nd ? (Util.getName() || 'Deufol') : null });
@@ -1295,7 +1308,7 @@
   // Nur die gewählten Spalten werden verarbeitet; alles andere wird verworfen und nie gespeichert.
   // Gespeichert werden: KR, Tag, Halle, Position, Lieferumfang (Maschine/komplett) und ein USA-Hinweis (Land = US).
   var ROLES = [['', 'ignorieren'], ['kr', 'KR'], ['year', 'Jahr'], ['kw', 'KW'], ['day', 'Tag'], ['date', 'Datum'], ['hall', 'Halle'], ['num', 'Nummer'],
-    ['letter', 'Buchstabe'], ['pos', 'Position (A14)'], ['scope', 'Lieferumfang'], ['country', 'Land (US = USA)']];
+    ['letter', 'Buchstabe'], ['pos', 'Position (A14)'], ['scope', 'Lieferumfang'], ['country', 'Land (US = USA)'], ['posalt', 'Weitere Position(en)']];
   var imp = { rows: [], cols: [] };
   var MAP_KEY = 'dekr26_impmap';
   var DAY_KEYS = { mo: 1, di: 2, mi: 3, do: 4, fr: 5 };
@@ -1324,7 +1337,7 @@
         /^(montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag)$/i.test(L[j + 3])) starts.push(j);
     }
     if (!starts.length) return null;
-    var rows = [['KR', 'Jahr', 'KW', 'Tag', 'Datum', 'Halle', 'Nummer', 'Buchstabe', 'Lieferumfang', 'Land']];
+    var rows = [['KR', 'Jahr', 'KW', 'Tag', 'Datum', 'Halle', 'Nummer', 'Buchstabe', 'Lieferumfang', 'Land', 'Weitere']];
     rows.multi = 0;
     starts.forEach(function (s, i) {
       var rec = L.slice(s, i + 1 < starts.length ? starts[i + 1] : L.length);
@@ -1336,11 +1349,19 @@
       while (a < seg && !/^\d{1,2}(\.\d)?$/.test(rec[a])) a++;
       var R = rec.slice(a, seg), k = R.length % 3 === 0 ? R.length / 3 : 0;
       if (k > 1) rows.multi++;
+      var num0 = k ? R[k] : '', let0 = k ? R[2 * k] : '';
+      var mainPos = ((String(let0).toUpperCase().match(/[A-Z]/) || [''])[0]) + ((String(num0).match(/\d+/) || [''])[0]);
+      // Weitere Spots derselben KR: nicht verwerfen, sondern als Zusatzspalte mitnehmen (Warnung + Auswahl statt Verlust)
+      var alt = [];
+      for (var ai = 1; ai < k; ai++) {
+        var aPos = ((String(R[2 * k + ai] || '').toUpperCase().match(/[A-Z]/) || [''])[0]) + ((String(R[k + ai] || '').match(/\d+/) || [''])[0]);
+        if (aPos.length >= 2 && aPos !== mainPos && alt.indexOf(aPos) < 0) alt.push(aPos);
+      }
       var c = indexWhere(rec, /^[A-Za-z]{2}(?:$|[\s\-–:,(])/, krI + 1);
       var sc = indexWhere(rec, /^(komplett|maschine|schrumpftunnel)/i, c >= 0 ? c + 2 : krI + 1);
       var dt = /^\d{1,2}\.\d{1,2}\.(\d{4}|\d{2})$/.test(rec[4] || '') ? 4 : -1;   // Datum steht direkt hinter dem Wochentag
-      rows.push([rec[krI], rec[1], rec[2], rec[3], dt >= 0 ? rec[dt] : '', R[0] || '', k ? R[k] : '', k ? R[2 * k] : '', sc >= 0 ? rec[sc] : '',
-        rec.slice(krI + 1).some(function (x) { return /^(US|USA)$/i.test(x); }) ? 'US' : (c >= 0 ? rec[c].slice(0, 2).toUpperCase() : '')]);
+      rows.push([rec[krI], rec[1], rec[2], rec[3], dt >= 0 ? rec[dt] : '', R[0] || '', num0, let0, sc >= 0 ? rec[sc] : '',
+        rec.slice(krI + 1).some(function (x) { return /^(US|USA)$/i.test(x); }) ? 'US' : (c >= 0 ? rec[c].slice(0, 2).toUpperCase() : ''), alt.join(',')]);
     });
     return rows;
   }
@@ -1368,6 +1389,7 @@
     if (/lieferumfang/.test(h)) return 'scope';
     if (/^land/.test(h)) return 'country';
     if (/^pos|^platz/.test(h)) return 'pos';
+    if (/^weitere/.test(h)) return 'posalt';
     return '';
   }
   function sigOf(row) { return (row || []).join('|'); }
@@ -1419,6 +1441,10 @@
       var num = (g('num').match(/\d+/) || [''])[0];
       if (letter && num) pos = letter + num;
     }
+    var posAlt = [];
+    if (pos && ci.posalt >= 0) {
+      posAlt = g('posalt').split(',').map(function (s) { return Util.normPos(s.trim()); }).filter(function (p) { return p && p !== pos; });
+    }
     var usa = g('country').trim().toUpperCase() === 'US';
     var yr = (g('year').match(/\d{4}/) || [''])[0], kw = (g('kw').match(/\d{1,2}/) || [''])[0];
     var week = yr && kw ? yr + '-W' + (kw.length < 2 ? '0' : '') + kw : viewWeek;
@@ -1433,7 +1459,7 @@
       }
     }
     var cc = (g('country').trim().toUpperCase().match(/^[A-Z]{2,3}$/) || [''])[0];
-    return { week: week, kr: kr, day: day, hall: hall, pos: pos, scope: scope, usa: usa, from: from, country: usa ? 'US' : cc };
+    return { week: week, kr: kr, day: day, hall: hall, pos: pos, scope: scope, usa: usa, from: from, country: usa ? 'US' : cc, posAlt: posAlt.length ? posAlt : undefined };
   }
   function roleIdx() {
     var ci = {};
@@ -1484,7 +1510,12 @@
     });
     items.forEach(function (x) {
       inList[kk(x)] = 1; weeks[x.week] = 1;
-      var ex = byKr[kk(x)];
+      var ex = byKr[kk(x)], e0 = ex && ex[0];
+      // Mehrere Positionen erkannt: vorherige Auswahl respektieren, sonst erste nehmen + Warnung setzen
+      var cand = [x.pos].concat(x.posAlt || []);
+      if (cand.length > 1 && e0 && e0.posResolved && cand.indexOf(e0.pos) >= 0) { x.pos = e0.pos; x.posResolved = true; x.posAlt = undefined; }
+      else if (cand.length > 1) { x.posAlt = cand.filter(function (p) { return p !== x.pos; }); x.posResolved = false; }
+      else { x.posAlt = undefined; }
       if (!ex) { x.how = 'neu'; if (isPastDay(x.week, x.day)) { x.skip = true; res.past++; return; } res.neu.push(x); return; }
       var e = ex[0], moved = [], ch = [];
       if (e.week !== x.week || e.day !== x.day) {
@@ -1558,7 +1589,7 @@
     $('impInfo').textContent = c.items.length + ' KR (' + Object.keys(weeks).sort().map(function (w) { return kwText(w) + ' ' + Util.dayDate(w, 1) + '–' + Util.dayDate(w, 5); }).join(', ') + ') · ' +
       c.hall + ' andere Halle · ' + c.items.filter(function (x) { return x.from; }).length + ' Lieferungen aus Halle 3/27 (ohne Position) · ' + c.scope + ' ohne Lieferumfang (übersprungen) · ' +
       c.items.filter(function (x) { return x.usa; }).length + ' USA' +
-      (rows.multi ? ' · ' + rows.multi + ' mit mehreren Spots (erster wird genommen)' : '') +
+      (rows.multi ? ' · ' + rows.multi + ' mit mehreren Spots (alle übernommen, mit Warnung)' : '') +
       ' · nicht gewählte Spalten werden verworfen.';
     var d = diffItems(c.items);
     var keep = c.items.filter(function (x) { return !x.skip; });
@@ -1566,9 +1597,12 @@
     renderList(keep);
     $('impShort').value = shortText(keep);
     if (d.past) $('impInfo').textContent += ' · ' + d.past + ' aus der Vergangenheit übersprungen (unverändert oder neu).';
+    var warnCount = keep.filter(function (x) { return x.posAlt && x.posAlt.length; }).length;
+    if (warnCount) $('impInfo').textContent += ' · ⚠ ' + warnCount + ' mit mehreren Positionen (Auswahl im Dashboard nach dem Import).';
   }
   // Kurzformat: nur das Wichtigste, eine Zeile je KR. Wird beim Einfügen wieder erkannt (Überschrift wie unten).
-  var SHORT_HEAD = 'KR;Datum;Halle;Position;Lieferumfang;Land';
+  // SHORT_HEAD_CORE bleibt stabil, damit auch ältere MIPP-Lesezeichen (ohne „Weitere"-Spalte) erkannt werden.
+  var SHORT_HEAD_CORE = 'KR;Datum;Halle;Position;Lieferumfang;Land', SHORT_HEAD = SHORT_HEAD_CORE + ';Weitere';
   function fullDate(w, d) {
     var m = Util.mondayOf(w), p = function (x) { return (x < 10 ? '0' : '') + x; };
     m.setDate(m.getDate() + d - 1);
@@ -1581,14 +1615,14 @@
   function shortText(items) {
     if (!items.length) return '';
     return [SHORT_HEAD].concat(items.map(function (x) {
-      return [x.kr, fullDate(x.week, x.day), hallShort(x), x.pos, x.scope, x.country || ''].join(';');
+      return [x.kr, fullDate(x.week, x.day), hallShort(x), x.pos, x.scope, x.country || '', (x.posAlt || []).join(',')].join(';');
     })).join('\n');
   }
   function renderList(items) {
     var MAX = 60;
     var head = '<tr><th>KR</th><th>Tag</th><th>Position</th><th>Umfang</th><th>Land</th><th>Status</th></tr>';
     var rowsH = items.slice(0, MAX).map(function (x) {
-      var st = [x.how === 'neu' ? 'neu' : x.how === 'gleich' ? '' : x.how, x.usa ? 'USA' : '', x.from ? 'aus Halle ' + x.from : ''].filter(Boolean).join(', ');
+      var st = [x.how === 'neu' ? 'neu' : x.how === 'gleich' ? '' : x.how, x.usa ? 'USA' : '', x.from ? 'aus Halle ' + x.from : '', x.posAlt && x.posAlt.length ? '⚠ mehrere Positionen' : ''].filter(Boolean).join(', ');
       return '<tr><td><b>' + esc(x.kr) + '</b></td><td>' + esc(dayText(x.week, x.day)) + '</td><td>' + esc(x.from ? '–' : posText(x.hallEff, x.pos)) +
         '</td><td>' + esc(x.scope || '–') + '</td><td>' + (x.country ? Countries.badge(x.country) : '–') + '</td><td>' + esc(st || 'unverändert') + '</td></tr>';
     }).join('');
@@ -1643,6 +1677,8 @@
       if (x.week >= nowWeek && (!firstWeek || x.week < firstWeek)) firstWeek = x.week;
       var extra = { scope: x.scope, usa: x.usa, from: x.from, country: x.country, imp: impTs };
       if (x.how === 'verschoben' || x.how === 'geändert') { extra.chg = x.chg; extra.chgK = x.how; extra.movedFrom = x.movedFrom || ''; }
+      if (x.posAlt) extra.posAlt = x.posAlt;
+      if (x.posResolved) extra.posResolved = true;
       ops = ops.concat(planOps(x.kr, x.pos, x.day, x.hallEff || Halls.all[0].id, extra, x.hallEff, x.week));
     });
     if ($('impDrop').checked) d.gone.forEach(function (t) { ops.push({ coll: 'tasks', id: t.id, val: null }); });
@@ -1674,7 +1710,7 @@
     if (!allowed(Store.get(), 'd_plan') || !Store.isLoaded() || !$('impModal').hidden || document.visibilityState === 'hidden') return;
     if (!navigator.clipboard || !navigator.clipboard.readText) return;
     navigator.clipboard.readText().then(function (t) {
-      if (!t || t.indexOf(SHORT_HEAD) !== 0) return;
+      if (!t || t.indexOf(SHORT_HEAD_CORE) !== 0) return;
       var h = clipHash(t), last = '';
       try { last = localStorage.getItem(CLIP_KEY) || ''; } catch (e) { last = ''; }
       if (h === last) return;

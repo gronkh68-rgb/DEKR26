@@ -80,7 +80,7 @@
     for (j = 0; j + 3 < lines.length; j++) {
       if (/^\d+$/.test(lines[j]) && /^20\d\d$/.test(lines[j + 1]) && /^\d{1,2}$/.test(lines[j + 2]) && DAYS[lines[j + 3].toLowerCase()]) starts.push(j);
     }
-    var dbg = '', dbgKr = '', dbgSc = '', dbgScKr = '', out = ['KR;Datum;Halle;Position;Lieferumfang;Land'], seen = {}, other = 0, noScope = 0, noLand = 0, bad = 0, multi = 0;
+    var dbg = '', dbgKr = '', dbgSc = '', dbgScKr = '', out = ['KR;Datum;Halle;Position;Lieferumfang;Land;Weitere'], seen = {}, other = 0, noScope = 0, noLand = 0, bad = 0, multi = 0;
     starts.forEach(function (s, i) {
       var rec = lines.slice(s, i + 1 < starts.length ? starts[i + 1] : lines.length);
       var t = idx(rec, /Uhr$/), seg = idx(rec, /^\d{5}$/, t + 1), krI = seg < 0 ? -1 : idx(rec, /^KR[0-9A-Z]+$/i, seg);
@@ -105,16 +105,24 @@
       if (seen[key]) return;
       var pos = own ? ((letter.toUpperCase().match(/[A-Z]/) || [''])[0] + (num.match(/\d+/) || [''])[0]) : '';
       if (pos.length < 2) pos = '';
+      // Mehrere Spots für dieselbe KR (k > 1): die weiteren Positionen nicht verwerfen, sondern mitnehmen (Warnung + Auswahl im Dashboard/Handy)
+      var alt = [];
+      if (own && k > 1) {
+        for (var ai = 1; ai < k; ai++) {
+          var aPos = ((String(R[2 * k + ai] || '').toUpperCase().match(/[A-Z]/) || [''])[0]) + ((String(R[k + ai] || '').match(/\d+/) || [''])[0]);
+          if (aPos.length >= 2 && aPos !== pos && alt.indexOf(aPos) < 0) alt.push(aPos);
+        }
+      }
       var dm = /^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})$/.exec(rec[4] || ''), date;
       if (dm) date = pad(+dm[1]) + '.' + pad(+dm[2]) + '.' + (+dm[3] < 100 ? 2000 + +dm[3] : dm[3]);
       else date = dateOf(+rec[1], +rec[2], DAYS[rec[3].toLowerCase()]);
       seen[key] = 1;
       var di = idx(rec, /^\d{1,2}\.\d{1,2}\.\d{4}$/, krI + 1), glued = di >= 0 && /^[A-Z]{2}(?=[A-Z][a-z]|\s|$)/.test(rec[di + 1] || '') ? rec[di + 1].slice(0, 2) : '';
       var land = rec.slice(krI + 1).some(function (x) { return /^(US|USA)$/i.test(x); }) ? 'US' : (c >= 0 ? rec[c].slice(0, 2).toUpperCase() : glued);
-      out.push([kr, date, hall, pos, scope, land].join(';'));
+      out.push([kr, date, hall, pos, scope, land, alt.join(',')].join(';'));
       if (!land) { noLand++; if (!dbg) { dbg = rec.slice(krI, krI + 12).join(' | '); dbgKr = rec[krI]; } }
     });
-    return { starts: starts, lines: lines, out: out, other: other, noScope: noScope, noLand: noLand, bad: bad, multi: multi, dbg: dbg, dbgKr: dbgKr, dbgSc: dbgSc, dbgScKr: dbgScKr, land: out.filter(function (x) { return /;[A-Z]{2}$/.test(x); }).length };
+    return { starts: starts, lines: lines, out: out, other: other, noScope: noScope, noLand: noLand, bad: bad, multi: multi, dbg: dbg, dbgKr: dbgKr, dbgSc: dbgSc, dbgScKr: dbgScKr, land: out.slice(1).filter(function (x) { return /^[A-Z]{2}$/.test(x.split(';')[5] || ''); }).length };
     }
     function toast(txt, bad) {
       var t = document.createElement('div');
@@ -147,7 +155,7 @@
     }
     function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
     function plan(rows, tasks) {
-      var now = Date.now(), t0 = new Date(), today = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate()), ops = {}, st = { neu: 0, moved: 0, chg: 0, same: 0, past: 0 }, by = {}, lines = [];
+      var now = Date.now(), t0 = new Date(), today = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate()), ops = {}, st = { neu: 0, moved: 0, chg: 0, same: 0, past: 0, warn: 0 }, by = {}, lines = [];
       Object.keys(tasks).forEach(function (id) {
         var t = tasks[id];
         if (!t || !t.kr) return;
@@ -160,6 +168,12 @@
         var d = new Date(+dm[3], +dm[2] - 1, +dm[1]), wd = d.getDay(), day = wd >= 1 && wd <= 5 ? wd : 5, week = isoWeek(d);
         var kr = r[0], pos = r[3], scope = r[4], land = r[5], from = CFG.hall[r[2]] ? '' : r[2], usa = land === 'US', shr = scope === 'Schrumpftunnel';
         var hall = pos && !from ? CFG.hall[r[2]] || '' : '', ex = by[kr + (shr ? '~S' : '')], e = ex && ex[0] ? ex[0].t : null, how = 'neu', chg = '', movedFrom = '';
+        // Mehrere Positionen (Komma-Liste in Spalte 7): vorherige Auswahl respektieren, sonst erste nehmen + Warnung setzen
+        var cand = pos ? [pos].concat((r[6] || '').split(',').filter(function (p) { return p && p !== pos; })) : [], posAlt = null, posResolved = false;
+        if (cand.length > 1) {
+          if (e && e.posResolved && cand.indexOf(e.pos) >= 0) { pos = e.pos; posResolved = true; }
+          else { posAlt = cand.filter(function (p) { return p !== pos; }); }
+        }
         if (e) {
           var mv = e.week !== week || e.day !== day, ch = [];
           if (mv) {
@@ -176,14 +190,19 @@
         if (d < today && (how === 'neu' || how === 'gleich')) { st.past++; return; }
         st[how === 'neu' ? 'neu' : how === 'verschoben' ? 'moved' : how === 'geändert' ? 'chg' : 'same']++;
         var krLbl = 'KR ' + kr + (scope ? ' (' + scope + ')' : '');
-        if (how === 'neu') lines.push(krLbl + ' neu (' + dayText(week, day) + (pos ? ', ' + label(hall, pos) : from ? ', aus Halle ' + from : '') + ')');
-        else if (how === 'verschoben' || how === 'geändert') lines.push(krLbl + ' ' + how + ': ' + chg);
+        if (posAlt) st.warn++;
+        var posWarn = posAlt ? ' ⚠ mehrere Positionen (' + [pos].concat(posAlt).join(' oder ') + ')' : '';
+        if (how === 'neu') lines.push(krLbl + ' neu (' + dayText(week, day) + (pos ? ', ' + label(hall, pos) : from ? ', aus Halle ' + from : '') + ')' + posWarn);
+        else if (how === 'verschoben' || how === 'geändert') lines.push(krLbl + ' ' + how + ': ' + chg + posWarn);
+        else if (posAlt) lines.push(krLbl + posWarn);
         var id = [week, kr.replace(/[^A-Za-z0-9_-]/g, '_'), hall || '0', pos || '0'].join('_') + (shr ? '_S' : ''), cur = tasks[id];
         var t = { week: week, kr: kr, day: day, hall: hall, pos: pos, done: cur ? !!cur.done : !!(ex && ex.some(function (x) { return x.t.done; })) };
         if (scope) t.scope = scope;
         if (usa) t.usa = true;
         if (land) t.country = land;
         if (from) t.from = from;
+        if (posAlt) t.posAlt = posAlt;
+        if (posResolved) t.posResolved = true;
         t.impAt = now;
         // Verlauf: bei jeder erkannten Verschiebung/Änderung wird der vorherige Stand angehängt (höchstens die letzten 12 Einträge)
         var hist2 = (e && e.hist) || [];
@@ -202,9 +221,9 @@
         ops['tasks/' + id] = t;
       });
       // Meldung im Dashboard-Nachrichtenstrom (Toast samt Ton), nur wenn sich wirklich etwas geändert hat, mit Details je KR; dazu Push über ntfy, falls eingerichtet
-      if (st.neu + st.moved + st.chg > 0) {
+      if (st.neu + st.moved + st.chg + st.warn > 0) {
         var MAXL = 8, detail = lines.slice(0, MAXL).join(' · ') + (lines.length > MAXL ? ' · und ' + (lines.length - MAXL) + ' weitere' : '');
-        var mtext = 'MIPP-Import: ' + st.neu + ' neu, ' + st.moved + ' verschoben, ' + st.chg + ' geändert · ' + detail;
+        var mtext = 'MIPP-Import: ' + st.neu + ' neu, ' + st.moved + ' verschoben, ' + st.chg + ' geändert' + (st.warn ? ', ' + st.warn + ' mit mehreren Positionen' : '') + ' · ' + detail;
         ops['msgs/' + uid()] = { type: 'import', by: CFG.name || 'MIPP-Import', text: mtext, t: now };
         if (CFG.ntfy) {
           try {
@@ -317,7 +336,7 @@
             var res = pick(gatherDoc(fr.contentDocument));
             if (!res || res.out.length < 2) { done('✖ keine Liste gefunden (Seite offen und angemeldet?)'); return; }
             importDirect(res.out.slice(1).map(function (l) { return l.split(';'); })).then(function (p) {
-              done('✔ ' + p.st.neu + ' neu, ' + p.st.moved + ' verschoben, ' + p.st.chg + ' geändert');
+              done('✔ ' + p.st.neu + ' neu, ' + p.st.moved + ' verschoben, ' + p.st.chg + ' geändert' + (p.st.warn ? ', ' + p.st.warn + ' ⚠ mehrere Pos.' : ''));
             }, function (er) { done('✖ ' + String((er && er.message) || er)); });
           } catch (e9) { done('✖ ' + String((e9 && e9.message) || e9)); }
         }
@@ -360,7 +379,7 @@
     if (!diag && res.dbgScKr) { diag = findRow(res.dbgScKr); diagWhat = 'Lieferumfang'; }
     var count = out.length - 1, text = starts.length ? out.join('\n') : lines.join('\n');
     var info = !starts.length ? 'Format nicht erkannt: es folgt der gelesene Rohtext (' + lines.length + ' Zellen).' :
-      count + ' KR im Kurzformat · ' + other + ' andere Halle ausgeblendet · ' + noScope + ' ohne Lieferumfang ausgeblendet' + (noLand ? ' · ' + noLand + ' ohne erkannten Ländercode (Zellen nach der KR: ' + dbg + ')' : '') + (bad ? ' · ' + bad + ' Einträge nicht lesbar' : '') + (multi ? ' · ' + multi + ' mit mehreren Spots (erster)' : '');
+      count + ' KR im Kurzformat · ' + other + ' andere Halle ausgeblendet · ' + noScope + ' ohne Lieferumfang ausgeblendet' + (noLand ? ' · ' + noLand + ' ohne erkannten Ländercode (Zellen nach der KR: ' + dbg + ')' : '') + (bad ? ' · ' + bad + ' Einträge nicht lesbar' : '') + (multi ? ' · ' + multi + ' mit mehreren Spots (alle übernommen, mit Warnung)' : '');
     function show(d, root, closer) {
       function el(tag, css, txt) { var e = d.createElement(tag); e.style.cssText = css || ''; if (txt) e.textContent = txt; root.appendChild(e); return e; }
       var BTN = 'font:700 13px monospace;letter-spacing:.1em;text-transform:uppercase;padding:10px 18px;border:1px solid #fcee09;background:#fcee09;color:#000;cursor:pointer;margin:0 8px 8px 0';
@@ -425,8 +444,8 @@
     if (CFG && starts.length && count) {
       importDirect(out.slice(1).map(function (l) { return l.split(';'); })).then(function (p) {
         var s2 = p.st;
-        if (HL) { result(true, s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert, ' + s2.same + ' unverändert, ' + s2.past + ' Vergangenes übersprungen'); return; }
-        toast('✔ MIPP importiert: ' + s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert' + (s2.past ? ' (' + s2.past + ' Vergangenes übersprungen)' : '') + ' · v' + VER, false);
+        if (HL) { result(true, s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert, ' + s2.same + ' unverändert, ' + s2.past + ' Vergangenes übersprungen' + (s2.warn ? ', ' + s2.warn + ' mit mehreren Positionen' : '')); return; }
+        toast('✔ MIPP importiert: ' + s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert' + (s2.warn ? ', ' + s2.warn + ' ⚠ mehrere Positionen' : '') + (s2.past ? ' (' + s2.past + ' Vergangenes übersprungen)' : '') + ' · v' + VER, false);
         try { startAuto(); } catch (e10) { toast('Auto-Import-Fenster Fehler: ' + String((e10 && e10.message) || e10), true); }
       }, function (er) { fallback(String((er && er.message) || er)); });
     } else fallback('');

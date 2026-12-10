@@ -425,6 +425,7 @@
       html += '<div class="krrow' + (t.closed ? ' closed' : t.done ? ' ok' : '') + '" data-id="' + esc(t.id) + '"><span><b>KR ' + esc(t.kr) + '</b>' +
         (t.scope ? ' <span class="badge">' + esc(t.scope) + '</span>' : '') + Countries.badge(t.country || (t.usa ? 'US' : '')) +
         (probs[t.kr] ? ' <span class="badge prob">Problem</span>' : '') +
+        (t.posAlt && t.posAlt.length ? ' <span class="badge warnrow">Position?!</span>' : '') +
         '<small>' + (t.pos ? esc(Halls.label(t.hall, t.pos)) : t.from ? 'Lieferung aus Halle ' + esc(t.from) : 'ohne Position') + '</small></span><span class="st">' + (t.closed ? 'abgeschlossen' : t.done ? 'bereit' : 'nicht bereit') + '</span></div>';
     });
     $('allList').innerHTML = list.length ? html : '<div class="empty">Keine KR gefunden.</div>';
@@ -439,6 +440,13 @@
     $('krActTitle').textContent = 'KR ' + t.kr;
     $('krActInfo').textContent = (t.pos ? Halls.label(t.hall, t.pos) : t.from ? 'Lieferung aus Halle ' + t.from : 'ohne Position') + ' · ' +
       Util.DAYS[t.day] + ' ' + Util.dayDate(t.week, t.day) + ' · ' + (t.closed ? 'abgeschlossen' : t.done ? 'bereit' : 'nicht bereit');
+    if (canClose && t.posAlt && t.posAlt.length) {
+      $('krActWarn').hidden = false;
+      $('krActWarn').innerHTML = '⚠ MIPP nennt mehrere Positionen: bitte eine auswählen, die andere wird gestrichen.<br>' +
+        [t.pos].concat(t.posAlt).map(function (p) {
+          return '<button type="button" class="btn-sm" data-act="pos" data-pos="' + esc(p) + '" style="margin:4px 4px 0 0">' + esc(Halls.label(t.hall, p)) + ' behalten</button>';
+        }).join('');
+    } else { $('krActWarn').hidden = true; $('krActWarn').innerHTML = ''; }
     var btns = '';
     if (t.closed) {
       if (canClose) btns += '<button type="button" class="btn-sm" data-act="reopen">Wieder öffnen</button>';
@@ -456,6 +464,12 @@
     if (row) openKrAct(row.dataset.id);
   });
   $('krActClose').onclick = function () { $('krActModal').hidden = true; };
+  $('krActWarn').onclick = function (e) {
+    var b = e.target.closest('button[data-act="pos"]'), id = $('krActModal').dataset.id;
+    if (!b || !id) return;
+    $('krActWarn').hidden = true;
+    Store.updateTask(id, { pos: b.dataset.pos, posResolved: true, posAlt: null }).catch(function () { toast('Speichern fehlgeschlagen'); });
+  };
   $('krActBtns').onclick = function (e) {
     var b = e.target.closest('button[data-act]'), id = $('krActModal').dataset.id, t = id && Store.get().tasks[id];
     if (!b || !t) return;
