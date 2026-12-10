@@ -1338,12 +1338,17 @@
     }
     if (!starts.length) return null;
     var rows = [['KR', 'Jahr', 'KW', 'Tag', 'Datum', 'Halle', 'Nummer', 'Buchstabe', 'Lieferumfang', 'Land', 'Weitere']];
-    rows.multi = 0;
+    rows.multi = 0; rows.ord44 = 0;
     starts.forEach(function (s, i) {
       var rec = L.slice(s, i + 1 < starts.length ? starts[i + 1] : L.length);
       var t = indexWhere(rec, /Uhr$/), seg = indexWhere(rec, /^\d{5}$/, t + 1);
       var krI = seg < 0 ? -1 : indexWhere(rec, /^KR[0-9A-Z]+$/i, seg);
       if (t < 0 || seg < 0 || krI < 0) return;
+      // Auftragsnummer (7-stellig, zwischen dem 5-stelligen Code und der KR-Nummer): wird nicht übernommen,
+      // aber Aufträge, die mit 44 beginnen, blenden die ganze Zeile aus.
+      var ordI = indexWhere(rec, /^\d{7}$/, seg + 1);
+      if (ordI >= krI) ordI = -1;
+      if (ordI >= 0 && /^44/.test(rec[ordI])) { rows.ord44++; return; }
       // Spot-Bereich: [Hallen][Nummern][Buchstaben], bei mehreren Spots je k Zellen
       var a = t + 1;
       while (a < seg && !/^\d{1,2}(\.\d)?$/.test(rec[a])) a++;
@@ -1590,6 +1595,7 @@
       c.hall + ' andere Halle · ' + c.items.filter(function (x) { return x.from; }).length + ' Lieferungen aus Halle 3/27 (ohne Position) · ' + c.scope + ' ohne Lieferumfang (übersprungen) · ' +
       c.items.filter(function (x) { return x.usa; }).length + ' USA' +
       (rows.multi ? ' · ' + rows.multi + ' mit mehreren Spots (alle übernommen, mit Warnung)' : '') +
+      (rows.ord44 ? ' · ' + rows.ord44 + ' mit Auftrag 44... ausgeblendet' : '') +
       ' · nicht gewählte Spalten werden verworfen.';
     var d = diffItems(c.items);
     var keep = c.items.filter(function (x) { return !x.skip; });

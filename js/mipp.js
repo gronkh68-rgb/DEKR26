@@ -80,11 +80,16 @@
     for (j = 0; j + 3 < lines.length; j++) {
       if (/^\d+$/.test(lines[j]) && /^20\d\d$/.test(lines[j + 1]) && /^\d{1,2}$/.test(lines[j + 2]) && DAYS[lines[j + 3].toLowerCase()]) starts.push(j);
     }
-    var dbg = '', dbgKr = '', dbgSc = '', dbgScKr = '', out = ['KR;Datum;Halle;Position;Lieferumfang;Land;Weitere'], seen = {}, other = 0, noScope = 0, noLand = 0, bad = 0, multi = 0;
+    var dbg = '', dbgKr = '', dbgSc = '', dbgScKr = '', out = ['KR;Datum;Halle;Position;Lieferumfang;Land;Weitere'], seen = {}, other = 0, noScope = 0, noLand = 0, bad = 0, multi = 0, ord44 = 0;
     starts.forEach(function (s, i) {
       var rec = lines.slice(s, i + 1 < starts.length ? starts[i + 1] : lines.length);
       var t = idx(rec, /Uhr$/), seg = idx(rec, /^\d{5}$/, t + 1), krI = seg < 0 ? -1 : idx(rec, /^KR[0-9A-Z]+$/i, seg);
       if (t < 0 || seg < 0 || krI < 0) { bad++; return; }
+      // Auftragsnummer (7-stellig, zwischen dem 5-stelligen Code und der KR-Nummer): wird nicht übernommen,
+      // aber Aufträge, die mit 44 beginnen, blenden die ganze Zeile aus.
+      var ordI = idx(rec, /^\d{7}$/, seg + 1);
+      if (ordI >= krI) ordI = -1;
+      if (ordI >= 0 && /^44/.test(rec[ordI])) { ord44++; return; }
       var a = t + 1;
       while (a < seg && !/^\d{1,2}(\.\d)?$/.test(rec[a])) a++;
       var R = rec.slice(a, seg), k = R.length % 3 === 0 ? R.length / 3 : 0;
@@ -122,7 +127,7 @@
       out.push([kr, date, hall, pos, scope, land, alt.join(',')].join(';'));
       if (!land) { noLand++; if (!dbg) { dbg = rec.slice(krI, krI + 12).join(' | '); dbgKr = rec[krI]; } }
     });
-    return { starts: starts, lines: lines, out: out, other: other, noScope: noScope, noLand: noLand, bad: bad, multi: multi, dbg: dbg, dbgKr: dbgKr, dbgSc: dbgSc, dbgScKr: dbgScKr, land: out.slice(1).filter(function (x) { return /^[A-Z]{2}$/.test(x.split(';')[5] || ''); }).length };
+    return { starts: starts, lines: lines, out: out, other: other, noScope: noScope, noLand: noLand, bad: bad, multi: multi, ord44: ord44, dbg: dbg, dbgKr: dbgKr, dbgSc: dbgSc, dbgScKr: dbgScKr, land: out.slice(1).filter(function (x) { return /^[A-Z]{2}$/.test(x.split(';')[5] || ''); }).length };
     }
     function toast(txt, bad) {
       var t = document.createElement('div');
@@ -366,7 +371,7 @@
         }
       } catch (e4) { /* weiter ohne Zwischenablage */ }
     }
-    var out = res.out, starts = res.starts, lines = res.lines, other = res.other, noScope = res.noScope, noLand = res.noLand, bad = res.bad, multi = res.multi, dbg = res.dbg, diag = '', diagWhat = '';
+    var out = res.out, starts = res.starts, lines = res.lines, other = res.other, noScope = res.noScope, noLand = res.noLand, bad = res.bad, multi = res.multi, ord44 = res.ord44, dbg = res.dbg, diag = '', diagWhat = '';
     function findRow(krText) {
       try {
         var hit = null;
@@ -379,7 +384,7 @@
     if (!diag && res.dbgScKr) { diag = findRow(res.dbgScKr); diagWhat = 'Lieferumfang'; }
     var count = out.length - 1, text = starts.length ? out.join('\n') : lines.join('\n');
     var info = !starts.length ? 'Format nicht erkannt: es folgt der gelesene Rohtext (' + lines.length + ' Zellen).' :
-      count + ' KR im Kurzformat · ' + other + ' andere Halle ausgeblendet · ' + noScope + ' ohne Lieferumfang ausgeblendet' + (noLand ? ' · ' + noLand + ' ohne erkannten Ländercode (Zellen nach der KR: ' + dbg + ')' : '') + (bad ? ' · ' + bad + ' Einträge nicht lesbar' : '') + (multi ? ' · ' + multi + ' mit mehreren Spots (alle übernommen, mit Warnung)' : '');
+      count + ' KR im Kurzformat · ' + other + ' andere Halle ausgeblendet · ' + noScope + ' ohne Lieferumfang ausgeblendet' + (noLand ? ' · ' + noLand + ' ohne erkannten Ländercode (Zellen nach der KR: ' + dbg + ')' : '') + (bad ? ' · ' + bad + ' Einträge nicht lesbar' : '') + (multi ? ' · ' + multi + ' mit mehreren Spots (alle übernommen, mit Warnung)' : '') + (ord44 ? ' · ' + ord44 + ' mit Auftrag 44... ausgeblendet' : '');
     function show(d, root, closer) {
       function el(tag, css, txt) { var e = d.createElement(tag); e.style.cssText = css || ''; if (txt) e.textContent = txt; root.appendChild(e); return e; }
       var BTN = 'font:700 13px monospace;letter-spacing:.1em;text-transform:uppercase;padding:10px 18px;border:1px solid #fcee09;background:#fcee09;color:#000;cursor:pointer;margin:0 8px 8px 0';
@@ -444,8 +449,8 @@
     if (CFG && starts.length && count) {
       importDirect(out.slice(1).map(function (l) { return l.split(';'); })).then(function (p) {
         var s2 = p.st;
-        if (HL) { result(true, s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert, ' + s2.same + ' unverändert, ' + s2.past + ' Vergangenes übersprungen' + (s2.warn ? ', ' + s2.warn + ' mit mehreren Positionen' : '')); return; }
-        toast('✔ MIPP importiert: ' + s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert' + (s2.warn ? ', ' + s2.warn + ' ⚠ mehrere Positionen' : '') + (s2.past ? ' (' + s2.past + ' Vergangenes übersprungen)' : '') + ' · v' + VER, false);
+        if (HL) { result(true, s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert, ' + s2.same + ' unverändert, ' + s2.past + ' Vergangenes übersprungen' + (s2.warn ? ', ' + s2.warn + ' mit mehreren Positionen' : '') + (ord44 ? ', ' + ord44 + ' mit Auftrag 44... ausgeblendet' : '')); return; }
+        toast('✔ MIPP importiert: ' + s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert' + (s2.warn ? ', ' + s2.warn + ' ⚠ mehrere Positionen' : '') + (ord44 ? ', ' + ord44 + ' Auftrag 44... ausgeblendet' : '') + (s2.past ? ' (' + s2.past + ' Vergangenes übersprungen)' : '') + ' · v' + VER, false);
         try { startAuto(); } catch (e10) { toast('Auto-Import-Fenster Fehler: ' + String((e10 && e10.message) || e10), true); }
       }, function (er) { fallback(String((er && er.message) || er)); });
     } else fallback('');
