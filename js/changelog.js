@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.65', d: '10.12.2026', items: [
+    'Fix: Große KR-Eingabe am Handy (Beipack) war deutlich größer als alle anderen Felder/Tasten – jetzt gleiche Größe wie der Rest, nur Schrift (Orbitron) bleibt betont.'
+  ] },
   { v: '2.64', d: '09.12.2026', items: [
     'Fix: Auf Android (Chrome) wurde Text auf der Handy-Seite teils stark und unregelmäßig vergrößert angezeigt ("Schriftgrößen-Hochskalierung" des Browsers) – musste man manuell rauszoomen. Jetzt deaktiviert, Schriftgrößen stimmen wieder mit dem Design überein.'
   ] },

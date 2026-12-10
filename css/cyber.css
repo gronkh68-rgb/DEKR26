@@ -63,9 +63,9 @@ svg.map.plan .cell.done { fill: rgba(45,255,179,.4); stroke: #2dffb3; filter: dr
 .tab .cnt, .menu-btn .cnt { background: var(--red); color: #fff; border-radius: 0; }
 .toast { border-radius: 0; border-color: var(--accent); color: var(--accent); background: #0b0d14; box-shadow: 0 0 20px rgba(var(--acc-rgb),.35); }
 .kr-in span { background: var(--accent); color: #000; border-radius: 0; font-family: 'Rajdhani', sans-serif; font-weight: 900; }
-/* Beipack: große KR-Eingabe, gut mit Daumen zu treffen */
-.kr-in.kr-big input { font-family: 'Orbitron', sans-serif; font-size: 26px; letter-spacing: .08em; text-align: center; padding: 14px 8px; }
-.kr-in.kr-big span { font-size: 15px; padding: 0 14px; }
+/* Beipack-KR-Eingabe: gleiche Größe wie alle anderen Felder/Tasten, nur Schrift betont */
+.kr-in.kr-big input { font-family: 'Orbitron', sans-serif; letter-spacing: .06em; text-align: center; }
+.kr-in.kr-big span { font-family: 'Orbitron', sans-serif; }
 /* Bottom-Sheet (s.o. in style.css): nur obere Eckmarken, Rest am Bildschirmrand */
 #krActModal .modal-box { border-top: 2px solid var(--accent); box-shadow: 0 -12px 30px rgba(0,0,0,.55);
   background-image: linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent));
