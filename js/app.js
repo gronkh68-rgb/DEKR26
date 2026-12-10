@@ -2337,7 +2337,9 @@
         counts.push(ts.length);
         ts.forEach(function (t) { tot++; if (t.done || t.closed) done++; k2 += +t.k2 || 0; k5 += +t.k5 || 0; });
         var isToday = viewWeek === WEEK && !wknd && d === Util.todayIdx();
-        var shown = ts.slice(0, 5), more = ts.length - shown.length;
+        // voller Platz: die Spalte streckt sich über die Höhe — alle Einträge zeigen, Limit nur bei sehr vielen
+        var maxShow = 14;
+        var shown = ts.slice(0, maxShow), more = ts.length - shown.length;
         var body = '';
         if (!ts.length) body += '<div class="empty">–</div>';
         shown.forEach(function (t) { body += blkHtml(t, !!openProb[t.kr]); });
