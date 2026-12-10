@@ -607,10 +607,25 @@
     $('bNot').hidden = !p.status;
     $('bBtns').style.gridTemplateColumns = $('bProb').hidden ? '1fr' : '1fr 1fr';
   }
+  // ---------- Drawer (Burger-Menü) ----------
+  function drawerOpen() { return document.body.classList.contains('drawer-open'); }
+  function setDrawer(on) {
+    if (on) { $('drawer').hidden = false; $('scrim').hidden = false; }
+    document.body.classList.toggle('drawer-open', on);
+    if (!on) {
+      $('scrim').hidden = true;
+      setTimeout(function () { if (!drawerOpen()) $('drawer').hidden = true; }, 240);
+    }
+  }
+  $('burger').onclick = function () { setDrawer(!drawerOpen()); };
+  $('scrim').onclick = function () { setDrawer(false); };
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && drawerOpen()) setDrawer(false); });
+
   $('menu').onclick = function (e) {
     var b = e.target.closest('button[data-view]');
     if (!b) return;
     view = b.dataset.view;
+    setDrawer(false);
     renderMenu(); renderLists(); renderMobMap(Store.get());
     if (chatUi && view === 'chat') chatUi.render(Store.get());
     if (view === 'admin') AdminM.render($('v-admin'), Store.get());

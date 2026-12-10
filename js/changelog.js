@@ -1,5 +1,11 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.70', d: '10.12.2026', items: [
+    'Neu: Linke Navigationsleiste am PC – Übersicht, Kalender, Karte sowie alle Komm-Bereiche mit Schildern (Nachrichten, Chats, Podest, Überspielen, Probleme) und Accounts/Admin.',
+    'Neu: Kalender mit Wochen- und Monatsansicht (eigener Bereich, Pfeiltasten ‹ › und „Heute“ gelten auch hier); Tippen auf einen Tag oder eine KR springt zurück ins Brett.',
+    'Kistenzähler direkt auf der Karte: jede Position zeigt K2/K5-Anzahl, die Kopfzeile summiert den Bestand der Halle.',
+    'Am Handy: Burger-Menü oben links ersetzt die Kachelwand – mehr Platz für Inhalte, Badges hängen direkt an den Menüpunkten.'
+  ] },
   { v: '2.69', d: '10.12.2026', items: [
     'Fix: Auftrag 44... wurde trotz Filter noch importiert, weil diese Aufträge 8-stellig sind statt wie die anderen 7-stellig. Filter erkennt die Auftragsnummer jetzt anhand der Position, nicht der Ziffernzahl.'
   ] },

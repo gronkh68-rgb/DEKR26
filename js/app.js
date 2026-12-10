@@ -727,9 +727,12 @@
     var activeKeys = Object.keys(byPos).filter(function (p) { return byPos[p].some(function (t) { return !t.closed; }); });
     var ready = activeKeys.filter(function (p) { return byPos[p].filter(function (t) { return !t.closed; }).every(function (t) { return t.done; }); }).length;
     var closedN = Object.keys(byPos).length - activeKeys.length;
+    // Kistenbestand (K2/K5) der sichtbaren (nicht abgeschlossenen) Positionen dieser Halle
+    var k2sum = 0, k5sum = 0;
+    tasks.filter(function (t) { return t.hall === hall.id && !t.closed; }).forEach(function (t) { k2sum += +t.k2 || 0; k5sum += +t.k5 || 0; });
 
     $('hallName').textContent = hall.name;
-    $('hallStat').textContent = ready + '/' + activeKeys.length + ' Positionen bereit' + (closedN ? ' · ' + closedN + ' abgeschlossen' : '');
+    $('hallStat').textContent = ready + '/' + activeKeys.length + ' Positionen bereit' + (closedN ? ' · ' + closedN + ' abgeschlossen' : '') + ((k2sum || k5sum) ? ' · Kisten: K2 ' + k2sum + ' · K5 ' + k5sum : '');
     $('hallSwitch').innerHTML = Halls.all.map(function (x, i) {
       return '<button type="button" class="' + (i === hallIdx ? 'btn-main' : '') + '" data-hall="' + x.id + '">' + esc(x.name) + '</button>';
     }).join('');
@@ -780,7 +783,16 @@
           svg += '<circle class="cp-ring' + rc + '" cx="' + cx + '" cy="' + cy + '" r="' + rr + '" style="animation-delay:' + (wv * 0.8) + 's"/>';
         }
       }
-      if (ts) svg += '<text class="cell-t" style="font-size:' + (p.f * mapFont) + 'px" x="' + (p.x + p.w / 2) + '" y="' + (p.y + p.h / 2 + p.f * mapFont / 3) + '">' + esc(Halls.label('', p.id)) + '</text>';
+      if (ts) {
+        svg += '<text class="cell-t" style="font-size:' + (p.f * mapFont) + 'px" x="' + (p.x + p.w / 2) + '" y="' + (p.y + p.h / 2 + p.f * mapFont / 3) + '">' + esc(Halls.label('', p.id)) + '</text>';
+        // Kisten der an dieser Position stehenden KR klein unter das Kürzel
+        var ck2 = 0, ck5 = 0;
+        ts.forEach(function (t) { ck2 += +t.k2 || 0; ck5 += +t.k5 || 0; });
+        if ((ck2 || ck5) && p.h > (p.f * mapFont) * 2.7) {
+          var kt = (ck2 ? 'K2×' + ck2 : '') + (ck2 && ck5 ? ' ' : '') + (ck5 ? 'K5×' + ck5 : '');
+          svg += '<text class="cell-k" style="font-size:' + (p.f * mapFont * 0.6).toFixed(1) + 'px" x="' + (p.x + p.w / 2) + '" y="' + (p.y + p.h - p.f * mapFont * 0.25) + '">' + esc(kt) + '</text>';
+        }
+      }
       svg += '</g>';
     });
     $('map').innerHTML = svg + '</svg>';
@@ -1101,6 +1113,7 @@
     // Ausgeblendete Tage verschwinden auch von der Karte (in der Ansicht „Alle KR" gilt das nicht)
     renderMap(mapTasks(tasks));
     renderMsgs(state);
+    if (typeof Cal !== 'undefined') Cal.render(state);
   }
 
   // ---------- Spalten / Zeilen verschieben ----------
@@ -2220,8 +2233,193 @@
     try { window.opener.postMessage({ t: 'dekr-ready' }, '*'); } catch (e) { /* ignorieren */ }
   }
 
+  // ================= Rail (linke Navigation) + Kalender =================
+  var MODE_KEY = 'dekr26_mode';
+  function appEl() { return document.querySelector('.app'); }
+  function setMode(m) {
+    var app = appEl();
+    app.classList.toggle('mode-cal', m === 'cal');
+    app.classList.toggle('mode-map', m === 'map');
+    $('calSec').hidden = m !== 'cal';
+    try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* ignorieren */ }
+    Array.prototype.forEach.call(document.querySelectorAll('.r-it[data-r]'), function (b) {
+      b.classList.toggle('on', b.dataset.r === m || (m === 'map' && b.dataset.r === 'map') || (m === 'board' && b.dataset.r === 'board'));
+    });
+    if (m === 'cal') Cal.render(Store.get());
+  }
+  function restoreMode() {
+    var m = 'board';
+    try { m = localStorage.getItem(MODE_KEY) || 'board'; } catch (e) { /* ignorieren */ }
+    if (m !== 'board' && m !== 'cal' && m !== 'map') m = 'board';
+    if (m !== 'board') setMode(m);
+  }
+  $('rail').addEventListener('click', function (e) {
+    var b = e.target.closest('.r-it');
+    if (!b) return;
+    if (b.dataset.r) { setMode(b.dataset.r); return; }
+    if (b.dataset.t) {                       // Komm-Bereiche: Brett zeigen + passenden Tab öffnen
+      setMode('board');
+      tab = b.dataset.t;
+      renderTabs();
+      syncRail();
+      return;
+    }
+    if (b.dataset.x === 'accounts' && !$('qrOpen').hidden) $('qrOpen').click();
+    if (b.dataset.x === 'admin' && !$('admOpen').hidden) $('admOpen').click();
+  });
+  function syncRail() {
+    var map = { msgs: 'cMsg', chats: 'cChat', orders: 'cOrd', ueber: 'cUeb', probs: 'cProb' };
+    Object.keys(map).forEach(function (k) {
+      var el = document.querySelector('[data-rc="' + k + '"]');
+      var src = $(map[k]);
+      if (!el || !src) return;
+      el.textContent = src.textContent;
+      el.hidden = !src.textContent;
+    });
+    var tabOn = tab, boardLike = !appEl().classList.contains('mode-cal') && !appEl().classList.contains('mode-map');
+    Array.prototype.forEach.call(document.querySelectorAll('.r-it[data-t]'), function (b) {
+      b.classList.toggle('on', boardLike && b.dataset.t === tabOn);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.r-it[data-r]'), function (b) {
+      b.classList.toggle('on', b.dataset.r === (appEl().classList.contains('mode-cal') ? 'cal' : appEl().classList.contains('mode-map') ? 'map' : 'board'));
+    });
+    if ($('railAdm')) $('railAdm').hidden = $('admOpen').hidden;
+    if ($('railAcc')) $('railAcc').hidden = $('qrOpen').hidden;
+  }
+  document.querySelector('.tabs').addEventListener('click', function () { setTimeout(syncRail, 0); });
+
+  // ---------- Kalender ----------
+  var calTab = 'week';
+  function calRows(all) {                 // alle Tasks, nach Woche/Tag gruppiert: { '2026-W50': {1:[..],..} }
+    var out = {};
+    all.forEach(function (t) {
+      var wk = out[t.week] = out[t.week] || {};
+      (wk[t.day] = wk[t.day] || []).push(t);
+    });
+    Object.keys(out).forEach(function (w) {
+      Object.keys(out[w]).forEach(function (d) {
+        out[w][d].sort(function (a, b) { return (a.kr + '').localeCompare(b.kr + '') || (a.pos + '').localeCompare(b.pos + ''); });
+      });
+    });
+    return out;
+  }
+  function blkHtml(t, isProb) {
+    var kk = (+t.k2 ? 'K2×' + t.k2 + ' ' : '') + (+t.k5 ? 'K5×' + t.k5 : '');
+    var cls = t.closed || t.done ? 'done' : '';
+    if (isProb) cls = 'warn';
+    var meta = esc(t.hall === '0' ? '' : 'H' + t.hall.replace(/[^0-9.]/g, '')) + (t.pos ? ' · ' + esc(t.pos) : '');
+    return '<div class="cblk ' + cls + '" data-kr="' + esc(t.kr) + '" title="KR ' + esc(t.kr) + ' · ' + (t.done ? 'bereit' : t.closed ? 'abgeschlossen' : 'offen') + (kk ? ' · ' + kk : '') + '">' +
+      '<span>' + esc(t.kr) + (kk ? ' <span class="kk">' + kk + '</span>' : '') + '</span>' +
+      (meta ? '<small>' + meta + '</small>' : '') + '</div>';
+  }
+  function heatHtml(counts) {
+    var max = Math.max.apply(null, counts.concat([0])), n = counts.reduce(function (a, b) { return a + b; }, 0);
+    if (!n) return '<div class="cheat">' + '<i></i>'.repeat(5) + '</div>';
+    return '<div class="cheat">' + counts.map(function (c) {
+      var l = !c ? '' : c === max ? 'l3' : c >= max * 0.55 ? 'l2' : 'l1';
+      return '<i class="' + l + '"' + (c ? ' title="' + c + ' KR"' : '') + '></i>';
+    }).join('') + '</div>';
+  }
+  var Cal = {
+    render: function (state) {
+      if (!$('calSec') || $('calSec').hidden) return;
+      var all = Object.keys(state.tasksAll || {}).map(function (id) { return state.tasksAll[id]; });
+      if (!all.length) { $('calWeek').innerHTML = ''; $('calMonth').innerHTML = '<div class="empty">Noch keine KR geplant.</div>'; return; }
+      var rows = calRows(all);
+      if (calTab === 'week') this.renderWeek(rows); else this.renderMonth(rows, all);
+    },
+    renderWeek: function (rows) {
+      var wk = rows[viewWeek] || {}, counts = [], cells = [];
+      var tot = 0, done = 0, k2 = 0, k5 = 0;
+      for (var d = 1; d <= 7; d++) {
+        var wknd = d > 5, ts = wknd ? [] : (wk[d] || []);
+        counts.push(ts.length);
+        ts.forEach(function (t) { tot++; if (t.done || t.closed) done++; k2 += +t.k2 || 0; k5 += +t.k5 || 0; });
+        var isToday = viewWeek === WEEK && !wknd && d === Util.todayIdx();
+        var shown = ts.slice(0, 5), more = ts.length - shown.length;
+        var body = '';
+        if (!ts.length) body += '<div class="empty">–</div>';
+        shown.forEach(function (t) { body += blkHtml(t, !!openProb[t.kr]); });
+        if (more > 0) body += '<div class="cmore">+' + more + ' weitere</div>';
+        cells.push('<div class="cdy' + (wknd ? (d === 6 ? ' sat' : ' sun') : '') + (isToday ? ' today' : '') + '">' +
+          '<h5>' + (wknd ? ['Samstag', 'Sonntag'][d - 6] : Util.DAYS[d]) + ' ' + Util.dayDate(viewWeek, d) +
+          (isToday ? ' · heute' : '') + '<small>' + (ts.length || '') + '</small></h5>' + body + heatHtml(wknd ? [] : counts.slice()) + '</div>');
+      }
+      $('calWeek').innerHTML = cells.join('');
+      $('calTitle').textContent = 'KW ' + viewWeek.split('-W')[1] + (viewWeek === WEEK ? '' : ' · ' + viewWeek.split('-W')[0]);
+      $('calRange').textContent = 'Mo ' + Util.dayDate(viewWeek, 1) + ' — So ' + Util.dayDate(viewWeek, 7);
+      $('calSum').textContent = tot ? tot + ' KR · ' + done + ' fertig' + ((k2 || k5) ? ' · K2 ' + k2 + ' · K5 ' + k5 : '') : 'keine KR';
+      $('calWeek').hidden = false; $('calMonth').hidden = true;
+    },
+    renderMonth: function (rows, all) {
+      var mon = Util.mondayOf(viewWeek);
+      var y = mon.getFullYear(), mo = mon.getMonth();
+      var first = new Date(y, mo, 1), last = new Date(y, mo + 1, 0);
+      var startW = Util.isoWeek(first), endW = Util.isoWeek(last);
+      var wKeys = [], wk = startW;
+      while (true) { wKeys.push(wk); if (wk === endW) break; wk = Util.addWeeks(wk, 1); }
+      var TODAY = Util.isoWeek(), TDAY = Util.todayIdx();
+      var html = '', tot = 0;
+      wKeys.forEach(function (wKey) {
+        var wkRows = rows[wKey] || {};
+        var cnt = 0; Object.keys(wkRows).forEach(function (d) { cnt += wkRows[d].length; });
+        html += '<div class="cmowk"><b>' + wKey.split('-W')[1] + '</b> ' + cnt + ' KR</div>';
+        for (var d = 1; d <= 7; d++) {
+          var date = new Date(Util.mondayOf(wKey)); date.setDate(date.getDate() + d - 1);
+          var out = date.getMonth() !== mo;
+          var ts = wkRows[d] || [];
+          tot += ts.length;
+          var hasProb = ts.some(function (t) { return openProb[t.kr]; });
+          var allDone = ts.length > 0 && ts.every(function (t) { return t.done || t.closed; });
+          var dot = hasProb ? 'rd' : allDone ? 'gr' : ts.length ? 'cy' : '';
+          var isToday = wKey === TODAY && d === TDAY;
+          html += '<div class="cmcell' + (out ? ' out' : '') + (isToday ? ' today' : '') + (ts.length ? ' has' : '') + '" data-wk="' + wKey + '" data-d="' + d + '">' +
+            '<div class="num">' + date.getDate() + '</div>' +
+            (ts.length ? '<div class="sum">' + ts.length + ' KR' + (hasProb ? ' · W!' : '') + '</div>' : '') +
+            (dot ? '<div class="cmdots"><i class="' + dot + '"></i></div>' : '') + '</div>';
+        }
+      });
+      $('calMonth').innerHTML = html;
+      $('calTitle').textContent = mon.toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+      $('calRange').textContent = 'KW ' + startW.split('-W')[1] + ' — KW ' + endW.split('-W')[1];
+      $('calSum').textContent = tot ? tot + ' KR im Monat' : 'keine KR im Monat';
+      $('calWeek').hidden = true; $('calMonth').hidden = false;
+    }
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('.cal-tab'), function (b) {
+    b.onclick = function () {
+      calTab = b.dataset.ct;
+      Array.prototype.forEach.call(document.querySelectorAll('.cal-tab'), function (x) { x.classList.toggle('on', x === b); });
+      Cal.render(Store.get());
+    };
+  });
+  $('calBody').addEventListener('click', function (e) {
+    var cell = e.target.closest('.cmcell[data-wk]');
+    if (cell && calTab === 'month' && !cell.classList.contains('out')) {
+      viewWeek = cell.dataset.wk; sel = null; weekLabel();
+      Array.prototype.forEach.call(document.querySelectorAll('.cal-tab'), function (x) { x.classList.toggle('on', x.dataset.ct === 'week'); });
+      calTab = 'week';
+      Cal.render(Store.get());
+      return;
+    }
+    var blk = e.target.closest('.cblk[data-kr]');
+    if (blk) {                       // KRT-BLOCK -> zurück ins Brett, gefiltert auf diese KR
+      setMode('board');
+      $('krFilter').value = blk.dataset.kr;
+      $('krFilter').dispatchEvent(new Event('input'));
+    }
+  });
+  var modeRestored = false;
+  function restoreModeOnce() {
+    if (modeRestored) return;
+    modeRestored = true;
+    restoreMode();
+    syncRail();
+  }
+  // ================= Ende Rail/Kalender =================
+
   Store.subscribe(pruneOld);
 
-  Store.subscribe(render);
+  Store.subscribe(function (state) { render(state); syncRail(); restoreModeOnce(); });
   Store.start();
 })();
