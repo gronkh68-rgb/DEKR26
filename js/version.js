@@ -1,2 +1,2 @@
 // Versionsnummer (n) von Hand erhöhen. Build (b) und Datum (d) setzt scripts/stamp.sh; version.json enthält dasselbe.
-window.DEKR_VERSION = { n: '2.70', b: 'f178bb1', d: '2026-12-10' };
+window.DEKR_VERSION = { n: '2.70', b: 'abda7e7', d: '2026-12-10' };
