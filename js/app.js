@@ -2391,6 +2391,9 @@
     b.onclick = function () {
       calTab = b.dataset.ct;
       Array.prototype.forEach.call(document.querySelectorAll('.cal-tab'), function (x) { x.classList.toggle('on', x === b); });
+      // Anzeige strikt trennen: Woche zeigt nur Woche, Monat nur Monat
+      $('calWeek').hidden = calTab !== 'week';
+      $('calMonth').hidden = calTab !== 'month';
       Cal.render(Store.get());
     };
   });
