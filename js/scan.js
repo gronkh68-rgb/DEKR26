@@ -237,9 +237,10 @@
   $('allHide').checked = kHide;
   $('allHide').onchange = function () { setKHide($('allHide').checked); };
   function kistenHtml(t) {
+    var tid = t.id || '';
     return KISTEN.map(function (f) {
-      return '<div class="kcount"><b>' + esc(f[1]) + '</b><button type="button" class="big-gray" data-tid="' + esc(t.id) + '" data-kf="' + f[0] + '" data-kd="-1">−</button>' +
-        '<span class="kn">' + (t[f[0]] || 0) + '</span><button type="button" class="btn-ok big" data-tid="' + esc(t.id) + '" data-kf="' + f[0] + '" data-kd="1">+</button></div>';
+      return '<div class="kcount"><b>' + esc(f[1]) + '</b><button type="button" class="big-gray" data-tid="' + esc(tid) + '" data-kf="' + f[0] + '" data-kd="-1">−</button>' +
+        '<span class="kn">' + (t[f[0]] || 0) + '</span><button type="button" class="btn-ok big" data-tid="' + esc(tid) + '" data-kf="' + f[0] + '" data-kd="1">+</button></div>';
     }).join('');
   }
 
@@ -489,11 +490,16 @@
   $('krActKisten').onclick = function (e) {
     var c = e.target.closest('button[data-kf]');
     if (!c) return;
+    var tid = c.dataset.tid || $('krActModal').dataset.id;   // Fallback: offenes Popup weiß, welche KR gemeint ist
+    if (!tid) { toast('Keine KR gewählt', true); return; }
     c.disabled = true;
-    Store.addTaskKisten(c.dataset.tid, c.dataset.kf, +c.dataset.kd).catch(fail).then(function () {
+    Store.addTaskKisten(tid, c.dataset.kf, +c.dataset.kd).catch(fail).then(function () {
       c.disabled = false;
-      var t = Store.get().tasks[c.dataset.tid];
-      if (t) $('krActKisten').innerHTML = kistenHtml(t);
+      var t = Store.get().tasks[tid];
+      if (t) {
+        t = Object.assign({ id: tid }, t);                    // kistenHtml braucht die id
+        $('krActKisten').innerHTML = kistenHtml(t);
+      }
     });
   };
   $('v-dash').addEventListener('click', function (e) {

@@ -2290,7 +2290,7 @@
 
   // ---------- Kalender ----------
   var calTab = 'week';
-  function calRows(all) {                 // alle Tasks, nach Woche/Tag gruppiert: { '2026-W50': {1:[..],..} }
+  function calRows(all) {                 // gefilterte Tasks (core.viewTasks beachtet Schrumpftunnel/H27-Schalter), gruppiert nach Woche/Tag
     var out = {};
     all.forEach(function (t) {
       var wk = out[t.week] = out[t.week] || {};
@@ -2323,7 +2323,8 @@
   var Cal = {
     render: function (state) {
       if (!$('calSec') || $('calSec').hidden) return;
-      var all = Object.keys(state.tasksAll || {}).map(function (id) { return state.tasksAll[id]; });
+      // state.tasks = Ansichtsliste (Admin-Schalter Schrumpftunnel / Halle 27 wirken auch hier)
+      var all = Object.keys(state.tasks || {}).map(function (id) { return Object.assign({ id: id }, state.tasks[id]); });
       if (!all.length) { $('calWeek').innerHTML = ''; $('calMonth').innerHTML = '<div class="empty">Noch keine KR geplant.</div>'; return; }
       var rows = calRows(all);
       if (calTab === 'week') this.renderWeek(rows); else this.renderMonth(rows, all);
@@ -2342,7 +2343,7 @@
         shown.forEach(function (t) { body += blkHtml(t, !!openProb[t.kr]); });
         if (more > 0) body += '<div class="cmore">+' + more + ' weitere</div>';
         cells.push('<div class="cdy' + (wknd ? (d === 6 ? ' sat' : ' sun') : '') + (isToday ? ' today' : '') + '">' +
-          '<h5>' + (wknd ? ['Samstag', 'Sonntag'][d - 6] : Util.DAYS[d]) + ' ' + Util.dayDate(viewWeek, d) +
+          '<h5><span class="wdy">' + (wknd ? ['Samstag', 'Sonntag'][d - 6] : Util.DAYS[d]).slice(0, 2).toUpperCase() + '</span> ' + Util.dayDate(viewWeek, d) +
           (isToday ? ' · heute' : '') + '<small>' + (ts.length || '') + '</small></h5>' + body + heatHtml(wknd ? [] : counts.slice()) + '</div>');
       }
       $('calWeek').innerHTML = cells.join('');
