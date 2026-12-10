@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.69', d: '10.12.2026', items: [
+    'Fix: Auftrag 44... wurde trotz Filter noch importiert, weil diese Aufträge 8-stellig sind statt wie die anderen 7-stellig. Filter erkennt die Auftragsnummer jetzt anhand der Position, nicht der Ziffernzahl.'
+  ] },
   { v: '2.68', d: '10.12.2026', items: [
     'Fix: Beim Auto-Import kam bei einer KR mit mehreren Positionen jedes Mal erneut eine Meldung, solange niemand eine Position ausgewählt hatte. Jetzt nur noch einmal, bis sich etwas ändert.'
   ] },

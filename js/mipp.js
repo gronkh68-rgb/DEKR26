@@ -85,11 +85,10 @@
       var rec = lines.slice(s, i + 1 < starts.length ? starts[i + 1] : lines.length);
       var t = idx(rec, /Uhr$/), seg = idx(rec, /^\d{5}$/, t + 1), krI = seg < 0 ? -1 : idx(rec, /^KR[0-9A-Z]+$/i, seg);
       if (t < 0 || seg < 0 || krI < 0) { bad++; return; }
-      // Auftragsnummer (7-stellig, zwischen dem 5-stelligen Code und der KR-Nummer): wird nicht übernommen,
-      // aber Aufträge, die mit 44 beginnen, blenden die ganze Zeile aus.
-      var ordI = idx(rec, /^\d{7}$/, seg + 1);
-      if (ordI >= krI) ordI = -1;
-      if (ordI >= 0 && /^44/.test(rec[ordI])) { ord44++; return; }
+      // Auftragsnummer (direkt nach dem 5-stelligen Code, vor der KR-Nummer; meist 7-stellig/70..., manchmal 8-stellig/44...):
+      // wird nicht übernommen, aber Aufträge, die mit 44 beginnen, blenden die ganze Zeile aus.
+      var ordRaw = seg + 1 < krI ? rec[seg + 1] : '';
+      if (/^\d+$/.test(ordRaw) && /^44/.test(ordRaw)) { ord44++; return; }
       var a = t + 1;
       while (a < seg && !/^\d{1,2}(\.\d)?$/.test(rec[a])) a++;
       var R = rec.slice(a, seg), k = R.length % 3 === 0 ? R.length / 3 : 0;

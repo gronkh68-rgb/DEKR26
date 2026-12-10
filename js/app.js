@@ -1344,11 +1344,10 @@
       var t = indexWhere(rec, /Uhr$/), seg = indexWhere(rec, /^\d{5}$/, t + 1);
       var krI = seg < 0 ? -1 : indexWhere(rec, /^KR[0-9A-Z]+$/i, seg);
       if (t < 0 || seg < 0 || krI < 0) return;
-      // Auftragsnummer (7-stellig, zwischen dem 5-stelligen Code und der KR-Nummer): wird nicht übernommen,
-      // aber Aufträge, die mit 44 beginnen, blenden die ganze Zeile aus.
-      var ordI = indexWhere(rec, /^\d{7}$/, seg + 1);
-      if (ordI >= krI) ordI = -1;
-      if (ordI >= 0 && /^44/.test(rec[ordI])) { rows.ord44++; return; }
+      // Auftragsnummer (direkt nach dem 5-stelligen Code, vor der KR-Nummer; meist 7-stellig/70..., manchmal 8-stellig/44...):
+      // wird nicht übernommen, aber Aufträge, die mit 44 beginnen, blenden die ganze Zeile aus.
+      var ordRaw = seg + 1 < krI ? rec[seg + 1] : '';
+      if (/^\d+$/.test(ordRaw) && /^44/.test(ordRaw)) { rows.ord44++; return; }
       // Spot-Bereich: [Hallen][Nummern][Buchstaben], bei mehreren Spots je k Zellen
       var a = t + 1;
       while (a < seg && !/^\d{1,2}(\.\d)?$/.test(rec[a])) a++;
