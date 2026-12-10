@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.68', d: '10.12.2026', items: [
+    'Fix: Beim Auto-Import kam bei einer KR mit mehreren Positionen jedes Mal erneut eine Meldung, solange niemand eine Position ausgewählt hatte. Jetzt nur noch einmal, bis sich etwas ändert.'
+  ] },
   { v: '2.67', d: '10.12.2026', items: [
     'MIPP-Import: Auftragsnummer wird weiterhin nicht übernommen, Zeilen mit Auftrag 44... werden jetzt aber komplett ausgeblendet (beide Importwege).'
   ] },

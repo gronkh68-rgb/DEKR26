@@ -195,11 +195,14 @@
         if (d < today && (how === 'neu' || how === 'gleich')) { st.past++; return; }
         st[how === 'neu' ? 'neu' : how === 'verschoben' ? 'moved' : how === 'geändert' ? 'chg' : 'same']++;
         var krLbl = 'KR ' + kr + (scope ? ' (' + scope + ')' : '');
-        if (posAlt) st.warn++;
-        var posWarn = posAlt ? ' ⚠ mehrere Positionen (' + [pos].concat(posAlt).join(' oder ') + ')' : '';
+        // Nur melden, wenn die Mehrfach-Position neu erkannt wurde oder sich die Kandidaten geändert haben – sonst jedes Mal dieselbe Meldung bei unverändertem Re-Import
+        var wasWarned = !!(e && e.posAlt && e.posAlt.length && e.pos === pos && posAlt && e.posAlt.length === posAlt.length && e.posAlt.every(function (p) { return posAlt.indexOf(p) >= 0; }));
+        var newWarn = !!(posAlt && !wasWarned);
+        if (newWarn) st.warn++;
+        var posWarn = newWarn ? ' ⚠ mehrere Positionen (' + [pos].concat(posAlt).join(' oder ') + ')' : '';
         if (how === 'neu') lines.push(krLbl + ' neu (' + dayText(week, day) + (pos ? ', ' + label(hall, pos) : from ? ', aus Halle ' + from : '') + ')' + posWarn);
         else if (how === 'verschoben' || how === 'geändert') lines.push(krLbl + ' ' + how + ': ' + chg + posWarn);
-        else if (posAlt) lines.push(krLbl + posWarn);
+        else if (newWarn) lines.push(krLbl + posWarn);
         var id = [week, kr.replace(/[^A-Za-z0-9_-]/g, '_'), hall || '0', pos || '0'].join('_') + (shr ? '_S' : ''), cur = tasks[id];
         var t = { week: week, kr: kr, day: day, hall: hall, pos: pos, done: cur ? !!cur.done : !!(ex && ex.some(function (x) { return x.t.done; })) };
         if (scope) t.scope = scope;
