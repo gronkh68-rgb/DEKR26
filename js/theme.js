@@ -488,7 +488,7 @@
       { id: 'colMsgs', sel: '#colMsgs', title: 'NACHRICHTEN.EXE' }
     ];
     var POSKEY = 'dekr-98-pos';
-    var built = false, windows = [], zTop = 100, clockIv = null, focusedId = null, bootTimer = null, ctxEl = null, bootWaitMo = null;
+    var built = false, windows = [], zTop = 100, clockIv = null, focusedId = null, bootTimer = null, ctxEl = null, bootWaitMo = null, railHome = null;
     function loadPos() { try { return JSON.parse(localStorage.getItem(POSKEY)) || {}; } catch (e) { return {}; } }
     function savePos(all) { try { localStorage.setItem(POSKEY, JSON.stringify(all)); } catch (e) { /* nur für diese Sitzung */ } }
     function persist(win) {
@@ -498,8 +498,7 @@
     }
     function defaultRect(i) {
       var vw = window.innerWidth, vh = window.innerHeight;
-      var rail = vw > 950 ? 196 : 8;   // Platz für die linke Navigation (.rail), die kein Fenster ist und nicht verdeckt werden soll
-      return { x: Math.max(8, rail + i * 26), y: Math.max(8, 64 + i * 22), w: Math.min(440, vw - rail - 20), h: Math.min(480, vh - 130) };
+      return { x: Math.max(8, 10 + i * 26), y: Math.max(8, 64 + i * 22), w: Math.min(440, vw - 20), h: Math.min(480, vh - 130) };
     }
     function findWin(id) { for (var i = 0; i < windows.length; i++) if (windows[i].def.id === id) return windows[i]; return null; }
     function bringFront(win) {
@@ -600,9 +599,7 @@
     }
     // ---- Desktop-Icons: Start-Symbole für jede App, immer sichtbar, öffnen/fokussieren das zugehörige Fenster ----
     function buildIcons() {
-      var rail = window.innerWidth > 950 ? 196 : 8;   // nicht über der linken Navigation (.rail) schweben
       var desk = document.createElement('div'); desk.id = 'w98Icons';
-      desk.style.left = (rail + 8) + 'px';
       desk.innerHTML = windows.map(function (w, i) {
         return '<div class="w98-icon" data-wid="' + w.def.id + '" style="top:' + (64 + i * 84) + 'px"><i class="w98-ico"></i><span>' + w.def.title + '</span></div>';
       }).join('');
@@ -665,15 +662,35 @@
       });
       bootWaitMo.observe(document.body, { childList: true });
     }
+    // Die linke Navigation (#rail: Kalender, Admin, Chats, Probleme, Accounts, …) ist kein Fenster, sondern
+    // die normale App-Navigation von app.js (Klick-Logik hängt an #rail selbst, per Delegation) – beim 98-Design
+    // wandert sie als echtes Element (nicht kopiert!) ins Start-Menü, damit sie erreichbar bleibt, aber dem
+    // Desktop nicht mehr fest im Weg steht. Die Klick-Logik bleibt unverändert funktionsfähig, da sie am
+    // Element selbst hängt, nicht an seiner Position im Baum.
+    function moveRailIn(slot) {
+      var rail = document.getElementById('rail');
+      if (!rail || !slot) return;
+      railHome = { parent: rail.parentNode, next: rail.nextSibling };
+      rail.classList.add('w98-railmenu');
+      slot.appendChild(rail);
+    }
+    function moveRailOut() {
+      var rail = document.getElementById('rail');
+      if (!rail || !railHome) return;
+      rail.classList.remove('w98-railmenu');
+      railHome.parent.insertBefore(rail, railHome.next);
+      railHome = null;
+    }
     function buildTaskbar() {
       var bar = document.createElement('div'); bar.id = 'w98Bar';
       bar.innerHTML = '<div class="w98-start" id="w98StartBtn"><span class="w98-flag"></span>START</div>' +
         '<div id="w98Tasks" class="w98-tasks"></div><div class="w98-clock" id="w98Clock">00:00</div>';
       document.body.appendChild(bar);
       var menu = document.createElement('div'); menu.id = 'w98Menu'; menu.className = 'hidden-win';
-      menu.innerHTML = windows.map(function (w) { return '<div class="w98-mi" data-wid="' + w.def.id + '"><span class="w98-ck"></span>' + w.def.title + ' öffnen</div>'; }).join('') +
-        '<div class="w98-sep"></div><div class="w98-mi" data-reset="1"><span class="w98-ck"></span>Fenster zurücksetzen</div>';
+      menu.innerHTML = '<div class="w98-mgroup">' + windows.map(function (w) { return '<div class="w98-mi" data-wid="' + w.def.id + '"><span class="w98-ck"></span>' + w.def.title + ' öffnen</div>'; }).join('') +
+        '</div><div class="w98-sep"></div><div id="w98RailSlot"></div><div class="w98-sep"></div><div class="w98-mi" data-reset="1"><span class="w98-ck"></span>Fenster zurücksetzen</div>';
       document.body.appendChild(menu);
+      moveRailIn(menu.querySelector('#w98RailSlot'));
       renderTaskbar();
       bar.addEventListener('click', function (e) {
         var t = e.target.closest('.w98-task'); if (t) { toggleTask(t.dataset.wid); return; }
@@ -683,6 +700,10 @@
         }
       });
       menu.addEventListener('click', function (e) {
+        if (e.target.closest('.r-it')) {   // Navigation aus der Rail: app.js erledigt die Logik selbst, wir schließen nur das Menü
+          menu.classList.add('hidden-win'); bar.querySelector('.w98-start').classList.remove('open');
+          return;
+        }
         var mi = e.target.closest('.w98-mi'); if (!mi) return;
         menu.classList.add('hidden-win'); bar.querySelector('.w98-start').classList.remove('open');
         if (mi.dataset.reset) { resetAll(); return; }
@@ -743,6 +764,7 @@
         if (win.resize.parentNode) win.resize.parentNode.removeChild(win.resize);
       });
       windows = []; focusedId = null;
+      moveRailOut();
       var bar = document.getElementById('w98Bar'); if (bar) bar.remove();
       var menu = document.getElementById('w98Menu'); if (menu) menu.remove();
       var icons = document.getElementById('w98Icons'); if (icons) icons.remove();

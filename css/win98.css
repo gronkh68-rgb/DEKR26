@@ -165,6 +165,19 @@ input, textarea {
 #w98Menu .w98-mi:hover { background: var(--accent); color: #fff; }
 #w98Menu .w98-mi .w98-ck { width: 14px; display: inline-block; }
 #w98Menu .w98-sep { height: 2px; background: var(--line); box-shadow: 0 1px 0 #fff; margin: 3px 4px; }
+#w98Menu { max-height: 80vh; overflow-y: auto; }
+
+/* ---- Navigation (.rail, von app.js) wandert bei 98 ins Start-Menü statt fest an die Seite ---- */
+.rail.w98-railmenu {
+  position: static; width: 100%; height: auto; flex: none;
+  background: transparent; border-right: 0; box-shadow: none;
+}
+.rail.w98-railmenu .rail-logo, .rail.w98-railmenu .rail-ft { display: none; }
+.rail.w98-railmenu .rail-nav { overflow: visible; padding: 2px 0; }
+.rail.w98-railmenu .rgrp { padding: 8px 10px 2px; font-size: 10px; }
+.rail.w98-railmenu .r-it { padding: 7px 10px; font-size: 15px; border-left: 0; color: #000; }
+.rail.w98-railmenu .r-it:hover, .rail.w98-railmenu .r-it.on { background: var(--accent); color: #fff; }
+.rail.w98-railmenu .r-it .ric { color: inherit; }
 
 @media (max-width: 760px) {
   /* Am Handy keine frei schwebenden Fenster – zu unhandlich beim Ziehen. Panels bleiben normal gestapelt,

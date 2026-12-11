@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.74', d: '11.12.2026', items: [
+    'Deukro 98: linke Navigation (Kalender, Admin, Chats, Probleme, Accounts, …) verschwindet vom Desktop und zieht ins Start-Menü – echte Desktop-Optik, Funktion bleibt unverändert erreichbar.'
+  ] },
   { v: '2.73', d: '11.12.2026', items: [
     'Deukro 98: echte Mini-Desktop-Simulation – Boot-Sequenz beim Start, Desktop-Icons für jede App, Taskleiste zeigt nur offene Fenster. Minimieren und Schließen sind jetzt getrennt: Minimiert bleibt in der Taskleiste, Geschlossen verschwindet komplett und wird über Icon/Start-Menü wieder geöffnet. Rechtsklick auf den Desktop öffnet ein kleines Menü (Fenster zurücksetzen, neu laden). Farben-Auswahl gibt es nur noch bei Cyber.'
   ] },
