@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.72', d: '11.12.2026', items: [
+    'Neu: Drittes Design "Deukro 98" (Umschalter neben Cyber/Schlicht) – Windows-98-Optik mit eigenen Farbvorlagen. KR/Woche, Karte und Nachrichten werden zu echten Fenstern: ziehen, minimieren, maximieren, Taskbar mit Start-Menü unten.'
+  ] },
   { v: '2.71', d: '11.12.2026', items: [
     'Status-QR: Nach dem Bestätigen wird die hinterlegte KR automatisch zurückgesetzt – der gedruckte Code ist sofort wieder frei für die nächste KR, ohne "Neu zuweisen".',
     'Status-QR am Handy: "Löschen" ersetzt durch "Leermelden" (setzt nur zurück, löscht den Code nicht); echtes Löschen bleibt im Dashboard.',

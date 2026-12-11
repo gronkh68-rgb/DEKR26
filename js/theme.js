@@ -1,43 +1,55 @@
 // Designs: Cyberpunk und schlicht. Umschalter (Auswahl im Browser gespeichert) und Klick-Effekt
 (function () {
   'use strict';
-  var link = document.getElementById('cpCss');
-  var THEMES = ['cp', 'plain'], NAMES = { cp: 'Design: Cyber', plain: 'Design: Schlicht' };
+  var link = document.getElementById('cpCss'), w98link = document.getElementById('w98Css');
+  var THEMES = ['cp', '98', 'plain'], NAMES = { cp: 'Design: Cyber', '98': 'Design: 98', plain: 'Design: Schlicht' };
   var KEY = 'dekr-theme';
   function flag(k) { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } }
   function setFlag(k, v) { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { /* nur für diese Sitzung */ } }
   function get() { try { var v = localStorage.getItem(KEY); return THEMES.indexOf(v) >= 0 ? v : 'cp'; } catch (e) { return 'cp'; } }
-  // Farben des Cyber-Designs: Hauptfarbe (Akzent) und Nebenfarbe, als Vorlage oder frei gewählt (im Browser gemerkt)
+  // Farben: Hauptfarbe (Akzent) und Nebenfarbe, als Vorlage oder frei gewählt (im Browser gemerkt).
+  // Cyber und 98 haben je eigene Vorlagenlisten und eigenen Speicher, damit sich die Designs beim Umschalten nicht die Farben klauen.
   var CKEY = 'dekr-colors';
   var PRESETS = [
     ['gelb', 'Gelb · Cyan', '#fcee09', '#00f0ff'], ['cyan', 'Cyan · Magenta', '#00f0ff', '#ff2a9d'], ['magenta', 'Magenta · Cyan', '#ff2a9d', '#00f0ff'],
     ['gruen', 'Grün · Violett', '#39ff14', '#b14bff'], ['orange', 'Orange · Blau', '#ff7a1a', '#3ea0ff'], ['violett', 'Violett · Cyan', '#b14bff', '#00f0ff'],
     ['rot', 'Rot · Gelb', '#ff2a55', '#fcee09'], ['offrot', 'Off-Rot (Spiel-HUD)', '#ff4d3a', '#ff9a8a'], ['eier', 'Eierschale (Upgrade-Menü)', '#e9e2c8', '#b9b196']
   ];
+  var CKEY98 = 'dekr-colors-98';
+  var PRESETS98 = [
+    ['classic', 'Classic Navy · Hellblau', '#000080', '#1084d0'], ['teal', 'Petrol · Grau', '#008080', '#1084d0'],
+    ['maroon', 'Weinrot · Hellblau', '#7f0000', '#c08080'], ['forest', 'Waldgrün · Hellgrün', '#1a4d2e', '#3ea06e'],
+    ['plum', 'Pflaume · Rosa', '#4b0a63', '#c080c0'], ['slate', 'Schiefer · Hellgrau', '#2a2d34', '#9aa0a8']
+  ];
   function rgbOf(hex) {
     var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
     return m ? parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) : '252,238,9';
   }
-  function getColors() {
-    try { var c = JSON.parse(localStorage.getItem(CKEY)); if (c && /^#[0-9a-f]{6}$/i.test(c.a) && /^#[0-9a-f]{6}$/i.test(c.b)) return c; } catch (e) { /* Standard */ }
-    return { a: PRESETS[0][2], b: PRESETS[0][3] };
+  function colorKey(t) { return t === '98' ? CKEY98 : CKEY; }
+  function colorPresets(t) { return t === '98' ? PRESETS98 : PRESETS; }
+  function getColors(t) {
+    var p = colorPresets(t);
+    try { var c = JSON.parse(localStorage.getItem(colorKey(t))); if (c && /^#[0-9a-f]{6}$/i.test(c.a) && /^#[0-9a-f]{6}$/i.test(c.b)) return c; } catch (e) { /* Standard */ }
+    return { a: p[0][2], b: p[0][3] };
   }
-  function applyColors(on) {
+  function applyColors(t) {
     var st = document.documentElement.style, names = ['--accent', '--acc-rgb', '--cyan', '--cy-rgb'];
-    if (!on) { names.forEach(function (n) { st.removeProperty(n); }); return; }
-    var c = getColors();
+    if (t !== 'cp' && t !== '98') { names.forEach(function (n) { st.removeProperty(n); }); return; }
+    var c = getColors(t);
     st.setProperty('--accent', c.a); st.setProperty('--acc-rgb', rgbOf(c.a)); st.setProperty('--cyan', c.b); st.setProperty('--cy-rgb', rgbOf(c.b));
   }
   function apply(t) {
     if (link) link.disabled = (t !== 'cp');
+    if (w98link) w98link.disabled = (t !== '98');
     document.documentElement.setAttribute('data-theme', t);
-    applyColors(t === 'cp');
+    applyColors(t);
     document.documentElement.classList.toggle('fx-low', !!flag('dekr-fxlow'));
     document.documentElement.classList.toggle('lens-on', t === 'cp' && !!flag('dekr-lens'));
     var cb = document.getElementById('cpColor');
-    if (cb) cb.hidden = (t !== 'cp');
+    if (cb) cb.hidden = (t === 'plain');
     var pn = document.getElementById('cpColorPanel');
-    if (pn && t !== 'cp') pn.hidden = true;
+    if (pn && t === 'plain') pn.hidden = true;
+    if (window.Win98) Win98.setActive(t === '98');
   }
   apply(get());
   document.addEventListener('DOMContentLoaded', function () {
@@ -54,30 +66,39 @@
       apply(t); label();
     };
     host.appendChild(b);
-    // Farb-Auswahl (nur im Cyber-Design sichtbar)
+    // Farb-Auswahl (bei Cyber und 98 sichtbar, je mit eigener Vorlagenliste)
     var cb = document.createElement('button');
     cb.id = 'cpColor'; cb.type = 'button'; cb.className = 'btn-sm'; cb.textContent = 'Farben'; cb.title = 'Farben des Designs wählen';
-    cb.hidden = get() !== 'cp';
+    cb.hidden = get() === 'plain';
     host.appendChild(cb);
     var pn = document.createElement('div');
     pn.id = 'cpColorPanel'; pn.hidden = true;
-    pn.innerHTML = '<div class="cc-title">Farben</div><div class="cc-grid">' + PRESETS.map(function (p) {
-      return '<button type="button" class="cc-sw" data-a="' + p[2] + '" data-b="' + p[3] + '" title="' + p[1] + '"><i style="background:' + p[2] + '"></i><i style="background:' + p[3] + '"></i><span>' + p[1] + '</span></button>';
-    }).join('') + '</div><div class="cc-own"><label>Hauptfarbe <input type="color" id="ccA"></label><label>Nebenfarbe <input type="color" id="ccB"></label></div>' +
-      '<label class="cc-chk"><input type="checkbox" id="ccLens"> Linseneffekt (Farbsäume, leichte Wölbung)</label>' +
-      '<label class="cc-chk"><input type="checkbox" id="ccFx"> Weniger Effekte (ruhiger, für schwache Geräte)</label>' +
-      '<button type="button" class="cc-reset" id="ccReset">Zurücksetzen</button>';
+    function renderPanel() {
+      var t = get(), presets = colorPresets(t);
+      pn.innerHTML = '<div class="cc-title">Farben</div><div class="cc-grid">' + presets.map(function (p) {
+        return '<button type="button" class="cc-sw" data-a="' + p[2] + '" data-b="' + p[3] + '" title="' + p[1] + '"><i style="background:' + p[2] + '"></i><i style="background:' + p[3] + '"></i><span>' + p[1] + '</span></button>';
+      }).join('') + '</div><div class="cc-own"><label>Hauptfarbe <input type="color" id="ccA"></label><label>Nebenfarbe <input type="color" id="ccB"></label></div>' +
+        (t === 'cp' ? '<label class="cc-chk"><input type="checkbox" id="ccLens"> Linseneffekt (Farbsäume, leichte Wölbung)</label>' +
+        '<label class="cc-chk"><input type="checkbox" id="ccFx"> Weniger Effekte (ruhiger, für schwache Geräte)</label>' : '') +
+        '<button type="button" class="cc-reset" id="ccReset">Zurücksetzen</button>';
+    }
     document.body.appendChild(pn);
     function save(a, b) {
-      try { localStorage.setItem(CKEY, JSON.stringify({ a: a, b: b })); } catch (e) { /* nur für diese Sitzung */ }
-      applyColors(get() === 'cp'); sync();
+      try { localStorage.setItem(colorKey(get()), JSON.stringify({ a: a, b: b })); } catch (e) { /* nur für diese Sitzung */ }
+      applyColors(get()); sync();
     }
-    function sync() { var c = getColors(); pn.querySelector('#ccA').value = c.a; pn.querySelector('#ccB').value = c.b; pn.querySelector('#ccLens').checked = flag('dekr-lens'); pn.querySelector('#ccFx').checked = flag('dekr-fxlow'); }
+    function sync() {
+      renderPanel();
+      var c = getColors(get());
+      pn.querySelector('#ccA').value = c.a; pn.querySelector('#ccB').value = c.b;
+      var cl = pn.querySelector('#ccLens'), cf = pn.querySelector('#ccFx');
+      if (cl) cl.checked = flag('dekr-lens'); if (cf) cf.checked = flag('dekr-fxlow');
+    }
     cb.onclick = function () { sync(); pn.hidden = !pn.hidden; };
     pn.addEventListener('click', function (e) {
       var sw = e.target.closest('.cc-sw');
       if (sw) { save(sw.dataset.a, sw.dataset.b); return; }
-      if (e.target.id === 'ccReset') save(PRESETS[0][2], PRESETS[0][3]);
+      if (e.target.id === 'ccReset') { var p0 = colorPresets(get())[0]; save(p0[2], p0[3]); }
     });
     pn.addEventListener('input', function (e) {
       if (e.target.id === 'ccLens') { setFlag('dekr-lens', e.target.checked); apply(get()); }
@@ -87,6 +108,7 @@
     document.addEventListener('pointerdown', function (e) {
       if (!pn.hidden && !pn.contains(e.target) && e.target !== cb) pn.hidden = true;
     }, true);
+    if (window.Win98) Win98.setActive(get() === '98');
   });
   document.addEventListener('pointerdown', function (e) {
     if (get() === 'plain') return;
@@ -460,4 +482,182 @@
   document.addEventListener('DOMContentLoaded', function () {
     watchMsgs(); countUp($('hallStat')); alertMode(); pings(); statusBar(); hud(); decodeTitles(); typedToast(); scanner(); radial(); uiSounds(); screensaver();
   });
+
+  // ---- Deukro-98-Fenstermanager: macht KR/Woche, Karte und Nachrichten zu echten, verschiebbaren
+  // Fenstern (ziehen, minimieren, maximieren, Taskbar + Start-Menü), nur aktiv im 98-Design. Greift nur
+  // die drei immer vorhandenen Panels an (nie versteckte/wechselnde wie den Kalender), ändert an ihrem
+  // Inhalt nichts – app.js rendert weiterhin in dieselben inneren IDs (#week-list, #map, #msgs, …).
+  window.Win98 = (function () {
+    var DEFS = [
+      { id: 'colWeek', sel: '#colWeek', title: 'KR / WOCHE.EXE' },
+      { id: 'colMap', sel: '.col.map-wrap', title: 'KARTE.EXE' },
+      { id: 'colMsgs', sel: '#colMsgs', title: 'NACHRICHTEN.EXE' }
+    ];
+    var POSKEY = 'dekr-98-pos';
+    var built = false, windows = [], zTop = 100, clockIv = null;
+    function loadPos() { try { return JSON.parse(localStorage.getItem(POSKEY)) || {}; } catch (e) { return {}; } }
+    function savePos(all) { try { localStorage.setItem(POSKEY, JSON.stringify(all)); } catch (e) { /* nur für diese Sitzung */ } }
+    function persist(win) {
+      var all = loadPos();
+      all[win.def.id] = { x: parseInt(win.el.style.left, 10) || 0, y: parseInt(win.el.style.top, 10) || 0, w: win.el.offsetWidth, h: win.el.offsetHeight };
+      savePos(all);
+    }
+    function defaultRect(i) {
+      var vw = window.innerWidth, vh = window.innerHeight;
+      return { x: Math.max(8, 16 + i * 26), y: Math.max(8, 64 + i * 22), w: Math.min(440, vw - 40), h: Math.min(480, vh - 130) };
+    }
+    function findWin(id) { for (var i = 0; i < windows.length; i++) if (windows[i].def.id === id) return windows[i]; return null; }
+    function setTaskActive(id, on) {
+      var t = document.querySelector('#w98Bar .w98-task[data-wid="' + id + '"]');
+      if (t) t.classList.toggle('on', on);
+    }
+    function bringFront(win) { zTop++; win.el.style.zIndex = zTop; setTaskActive(win.def.id, true); }
+    function wireDrag(win) {
+      function onDown(e) {
+        if (e.target.closest && e.target.closest('.w98-btns')) return;
+        bringFront(win);
+        var p = e.touches ? e.touches[0] : e, sx = p.clientX, sy = p.clientY;
+        var rect = win.el.getBoundingClientRect(), ox = rect.left, oy = rect.top;
+        function onMove(ev) {
+          var q = ev.touches ? ev.touches[0] : ev;
+          win.el.style.left = Math.max(0, Math.min(window.innerWidth - 60, ox + (q.clientX - sx))) + 'px';
+          win.el.style.top = Math.max(0, Math.min(window.innerHeight - 60, oy + (q.clientY - sy))) + 'px';
+        }
+        function onUp() {
+          document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp);
+          document.removeEventListener('touchmove', onMove); document.removeEventListener('touchend', onUp);
+          persist(win);
+        }
+        document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
+        document.addEventListener('touchmove', onMove, { passive: false }); document.addEventListener('touchend', onUp);
+      }
+      win.bar.addEventListener('mousedown', onDown);
+      win.bar.addEventListener('touchstart', onDown, { passive: true });
+    }
+    function wireResize(win) {
+      function onDown(e) {
+        e.stopPropagation(); bringFront(win);
+        var p = e.touches ? e.touches[0] : e, sx = p.clientX, sy = p.clientY;
+        var ow = win.el.offsetWidth, oh = win.el.offsetHeight;
+        function onMove(ev) {
+          var q = ev.touches ? ev.touches[0] : ev;
+          win.el.style.width = Math.max(260, ow + (q.clientX - sx)) + 'px';
+          win.el.style.height = Math.max(200, oh + (q.clientY - sy)) + 'px';
+        }
+        function onUp() {
+          document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp);
+          document.removeEventListener('touchmove', onMove); document.removeEventListener('touchend', onUp);
+          persist(win);
+        }
+        document.addEventListener('mousemove', onMove); document.addEventListener('mouseup', onUp);
+        document.addEventListener('touchmove', onMove, { passive: false }); document.addEventListener('touchend', onUp);
+      }
+      win.resize.addEventListener('mousedown', onDown);
+      win.resize.addEventListener('touchstart', onDown, { passive: true });
+    }
+    function toggleMax(win) {
+      var el = win.el;
+      if (el.dataset.maxed === '1') {
+        el.style.left = el.dataset.pl; el.style.top = el.dataset.pt; el.style.width = el.dataset.pw; el.style.height = el.dataset.ph;
+        el.dataset.maxed = '';
+      } else {
+        el.dataset.pl = el.style.left; el.dataset.pt = el.style.top; el.dataset.pw = el.style.width; el.dataset.ph = el.style.height;
+        el.style.left = '10px'; el.style.top = '54px'; el.style.width = (window.innerWidth - 20) + 'px'; el.style.height = (window.innerHeight - 110) + 'px';
+        el.dataset.maxed = '1';
+      }
+      bringFront(win); persist(win);
+    }
+    function hideWin(win) { win.el.classList.add('hidden-win'); setTaskActive(win.def.id, false); }
+    function restoreWin(win) { win.el.classList.remove('hidden-win'); bringFront(win); }
+    function toggleTask(id) {
+      var win = findWin(id); if (!win) return;
+      if (win.el.classList.contains('hidden-win')) restoreWin(win); else hideWin(win);
+    }
+    function tickClock() {
+      var el = document.getElementById('w98Clock'); if (!el) return;
+      var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+      el.textContent = p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+    }
+    function resetAll() {
+      savePos({});
+      windows.forEach(function (win, i) {
+        var r = defaultRect(i);
+        win.el.style.left = r.x + 'px'; win.el.style.top = r.y + 'px'; win.el.style.width = r.w + 'px'; win.el.style.height = r.h + 'px';
+        win.el.dataset.maxed = ''; restoreWin(win);
+      });
+    }
+    function buildTaskbar() {
+      var bar = document.createElement('div'); bar.id = 'w98Bar';
+      bar.innerHTML = '<div class="w98-start" id="w98StartBtn"><span class="w98-flag"></span>START</div>' +
+        windows.map(function (w) { return '<div class="w98-task on" data-wid="' + w.def.id + '">▣ ' + w.def.title + '</div>'; }).join('') +
+        '<div class="w98-clock" id="w98Clock">00:00</div>';
+      document.body.appendChild(bar);
+      var menu = document.createElement('div'); menu.id = 'w98Menu'; menu.className = 'hidden-win';
+      menu.innerHTML = windows.map(function (w) { return '<div class="w98-mi" data-wid="' + w.def.id + '"><span class="w98-ck"></span>' + w.def.title + ' öffnen</div>'; }).join('') +
+        '<div class="w98-sep"></div><div class="w98-mi" data-reset="1"><span class="w98-ck"></span>Fenster zurücksetzen</div>';
+      document.body.appendChild(menu);
+      bar.addEventListener('click', function (e) {
+        var t = e.target.closest('.w98-task'); if (t) { toggleTask(t.dataset.wid); return; }
+        if (e.target.closest('#w98StartBtn')) {
+          menu.classList.toggle('hidden-win');
+          bar.querySelector('.w98-start').classList.toggle('open', !menu.classList.contains('hidden-win'));
+        }
+      });
+      menu.addEventListener('click', function (e) {
+        var mi = e.target.closest('.w98-mi'); if (!mi) return;
+        menu.classList.add('hidden-win'); bar.querySelector('.w98-start').classList.remove('open');
+        if (mi.dataset.reset) { resetAll(); return; }
+        var win = findWin(mi.dataset.wid); if (win) restoreWin(win);
+      });
+      document.addEventListener('click', function (e) {
+        if (!menu.classList.contains('hidden-win') && !e.target.closest('#w98Menu') && !e.target.closest('#w98StartBtn')) {
+          menu.classList.add('hidden-win'); bar.querySelector('.w98-start').classList.remove('open');
+        }
+      });
+      tickClock(); clockIv = setInterval(tickClock, 1000);
+    }
+    function build() {
+      if (built) return;
+      var saved = loadPos();
+      windows = [];
+      DEFS.forEach(function (def, i) {
+        var el = document.querySelector(def.sel);
+        if (!el) return;
+        el.classList.add('w98-win');
+        var bar = document.createElement('div');
+        bar.className = 'w98-bar';
+        bar.innerHTML = '<span>' + def.title + '</span><span class="w98-btns"><b data-w98min title="Minimieren">_</b><b data-w98max title="Maximieren">▢</b><b data-w98close title="Ausblenden">X</b></span>';
+        el.insertBefore(bar, el.firstChild);
+        var resize = document.createElement('div'); resize.className = 'w98-resize';
+        el.appendChild(resize);
+        var r = saved[def.id] || defaultRect(i);
+        el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; el.style.height = r.h + 'px';
+        var win = { def: def, el: el, bar: bar, resize: resize };
+        windows.push(win);
+        wireDrag(win); wireResize(win);
+        bar.querySelector('[data-w98min]').onclick = function (e) { e.stopPropagation(); hideWin(win); };
+        bar.querySelector('[data-w98max]').onclick = function (e) { e.stopPropagation(); toggleMax(win); };
+        bar.querySelector('[data-w98close]').onclick = function (e) { e.stopPropagation(); hideWin(win); };
+        el.addEventListener('mousedown', function () { bringFront(win); });
+      });
+      buildTaskbar();
+      built = true;
+    }
+    function teardown() {
+      if (!built) return;
+      clearInterval(clockIv);
+      windows.forEach(function (win) {
+        win.el.classList.remove('w98-win', 'hidden-win');
+        ['left', 'top', 'width', 'height', 'zIndex'].forEach(function (k) { win.el.style[k] = ''; });
+        delete win.el.dataset.maxed; delete win.el.dataset.pl; delete win.el.dataset.pt; delete win.el.dataset.pw; delete win.el.dataset.ph;
+        if (win.bar.parentNode) win.bar.parentNode.removeChild(win.bar);
+        if (win.resize.parentNode) win.resize.parentNode.removeChild(win.resize);
+      });
+      windows = [];
+      var bar = document.getElementById('w98Bar'); if (bar) bar.remove();
+      var menu = document.getElementById('w98Menu'); if (menu) menu.remove();
+      built = false;
+    }
+    return { setActive: function (on) { if (on) build(); else teardown(); } };
+  })();
 })();

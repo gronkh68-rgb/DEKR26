@@ -1,0 +1,138 @@
+/* Deukro-98-Theme (abschaltbar über den Design-Knopf, Auswahl wird im Browser gespeichert).
+   Eigenständiges drittes Design neben Cyber und Schlicht: Windows-98-Optik, eigene Farbvorlagen
+   (siehe js/theme.js PRESETS98) – keine der Cyber-Spielereien (Glitch, Scanner, Matrix-Schoner usw.)
+   läuft hier, die bleiben exklusiv beim Cyber-Design (dort über on()/get()==='cp' abgefragt). */
+:root {
+  --bg: #008080; --panel: #c0c0c0; --panel2: #d9d9d9; --line: #6b6b86;
+  --accent: #000080; --acc-rgb: 0,0,128; --cy-rgb: 16,132,208; --st-open: #ff9a1f;
+  --green: #007a3d; --orange: #a85d00; --red: #a80000;
+  --text: #000000; --dim: #4a4a4a; --cyan: var(--cyan);
+}
+body {
+  background: var(--bg);
+  background-image: repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 2px, transparent 2px 4px);
+  font-family: 'VT323', 'Courier New', monospace;
+  font-size: 16px;
+  color: var(--text);
+  padding-bottom: 46px;   /* Platz für die Taskbar */
+}
+h1, h2, h3, .orb { font-family: 'Press Start 2P', monospace; letter-spacing: 0; text-transform: none; font-size: 13px; }
+.tab, .daychip, .col-title { font-family: 'VT323', monospace; }
+
+/* Win98-Bevel-Mixin per Hintergrund/Border, da CSS keine Mixins kennt: feste Werte an jeder Stelle wiederholt */
+button, .btn-sm, .btn-main, .btn-ok, .btn-warn, select, .chip, .menu-btn {
+  border-radius: 0;
+  background: var(--panel);
+  color: var(--text);
+  border: 2px solid #fff;
+  box-shadow: inset -2px -2px 0 0 var(--line), inset 2px 2px 0 0 #fff;
+  font-family: 'VT323', monospace;
+  font-size: 15px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+button:active, .btn-sm:active, .btn-main:active, .chip:active, .menu-btn.sel {
+  box-shadow: inset 2px 2px 0 0 var(--line), inset -2px -2px 0 0 #fff;
+}
+.btn-main, .tab.sel, .menu-btn.sel { background: var(--accent); color: #fff; }
+.btn-ok { background: var(--green); color: #fff; }
+.btn-warn { color: #fff; background: var(--red); }
+input, textarea {
+  border-radius: 0; background: #fff; color: #000;
+  border: 2px solid var(--line);
+  box-shadow: inset -1px -1px 0 0 #fff, inset 1px 1px 0 0 var(--line);
+  font-family: 'VT323', monospace; font-size: 15px;
+}
+.tag { border-radius: 0; border: 2px solid var(--line); background: var(--panel2); color: var(--text); box-shadow: inset 1px 1px 0 0 #fff; }
+.tag.demo { border-color: var(--red); color: var(--red); }
+.card { border-radius: 0; background: var(--panel2); border: 2px solid #fff; box-shadow: inset -2px -2px 0 0 var(--line), inset 2px 2px 0 0 #fff; border-left: 2px solid #fff; }
+.card.ok { outline: 2px solid var(--green); } .card.open { outline: 2px solid var(--st-open); }
+.scroll::-webkit-scrollbar { width: 16px; height: 16px; }
+.scroll::-webkit-scrollbar-track { background: var(--panel); }
+.scroll::-webkit-scrollbar-thumb { background: var(--panel); border: 2px solid #fff; box-shadow: inset -1px -1px 0 0 var(--line), inset 1px 1px 0 0 #fff; }
+
+.rail { background: var(--panel); border-right: 2px solid var(--line); box-shadow: inset -2px 0 0 0 #fff; }
+.rail-logo { color: var(--text); font-family: 'Press Start 2P', monospace; }
+.r-it { background: transparent; border: 2px solid transparent; box-shadow: none; color: var(--text); }
+.r-it.on, .r-it:hover { background: var(--panel2); border: 2px solid var(--line); box-shadow: inset -1px -1px 0 0 var(--line), inset 1px 1px 0 0 #fff; }
+
+.top { background: linear-gradient(90deg, var(--accent), var(--cyan)); border-bottom: 2px solid #000; color: #fff; }
+.top h1 { font-family: 'Press Start 2P', monospace; font-size: 11px; color: #fff; text-shadow: 1px 1px 0 #000; }
+.top .tag { background: var(--panel2); }
+
+/* ---- Fenster-Chrome für die echten Panels (siehe js/theme.js win98Windows()) ---- */
+.w98-win {
+  position: fixed;
+  background: var(--panel);
+  border: 3px solid #fff;
+  box-shadow: inset -3px -3px 0 0 var(--line), inset 3px 3px 0 0 #fff, 0 0 0 2px #000;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.w98-win.hidden-win { display: none; }
+.w98-bar {
+  flex: 0 0 auto;
+  background: linear-gradient(90deg, var(--accent), var(--cyan));
+  color: #fff;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  padding: 6px 6px 6px 8px;
+  display: flex; align-items: center; justify-content: space-between;
+  cursor: grab; user-select: none; touch-action: none;
+  text-shadow: 1px 1px 0 #000;
+}
+.w98-bar .w98-btns { display: flex; gap: 4px; }
+.w98-bar .w98-btns b {
+  width: 16px; height: 14px; display: flex; align-items: center; justify-content: center;
+  background: var(--panel); color: #000; border: 2px solid #fff;
+  box-shadow: inset -1px -1px 0 0 var(--line), inset 1px 1px 0 0 #fff;
+  font-size: 9px; cursor: pointer;
+}
+.w98-win .w98-body { flex: 1 1 auto; overflow: auto; padding: 8px; }
+.w98-win .w98-resize { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--line) 50%); }
+
+/* ---- Taskbar + Start-Menü ---- */
+#w98Bar {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 400;
+  height: 42px;
+  background: var(--panel);
+  border-top: 3px solid #fff;
+  display: flex; align-items: center; gap: 8px;
+  padding: 0 max(8px, env(safe-area-inset-left, 0px)) env(safe-area-inset-bottom, 0px) 8px;
+}
+#w98Bar .w98-start {
+  display: flex; align-items: center; gap: 6px;
+  font-family: 'Press Start 2P', monospace; font-size: 10px; color: #000;
+  background: var(--panel); border: 2px solid #fff;
+  box-shadow: inset -1px -1px 0 0 var(--line), inset 1px 1px 0 0 #fff;
+  padding: 6px 10px; cursor: pointer; user-select: none;
+}
+#w98Bar .w98-start.open { box-shadow: inset 1px 1px 0 0 var(--line), inset -1px -1px 0 0 #fff; }
+#w98Bar .w98-start .w98-flag { width: 14px; height: 14px; background: conic-gradient(var(--accent) 0 25%, var(--cyan) 0 50%, var(--green) 0 75%, var(--red) 0 100%); }
+#w98Bar .w98-task {
+  font-size: 14px; color: #000;
+  background: var(--panel); border: 2px solid #fff;
+  box-shadow: inset -1px -1px 0 0 var(--line), inset 1px 1px 0 0 #fff;
+  padding: 4px 10px; cursor: pointer; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#w98Bar .w98-task.on { box-shadow: inset 1px 1px 0 0 var(--line), inset -1px -1px 0 0 #fff; }
+#w98Bar .w98-clock { margin-left: auto; font-size: 15px; color: #000; background: var(--panel2); border: 2px solid var(--line); box-shadow: inset 1px 1px 0 0 var(--line); padding: 5px 10px; }
+
+#w98Menu {
+  position: fixed; left: 6px; bottom: 48px; z-index: 410; width: 210px;
+  background: var(--panel); border: 3px solid #fff;
+  box-shadow: inset -3px -3px 0 0 var(--line), inset 3px 3px 0 0 #fff, 0 0 0 2px #000;
+}
+#w98Menu.hidden-win { display: none; }
+#w98Menu .w98-mi { padding: 8px 10px; font-size: 15px; color: #000; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+#w98Menu .w98-mi:hover { background: var(--accent); color: #fff; }
+#w98Menu .w98-mi .w98-ck { width: 14px; display: inline-block; }
+#w98Menu .w98-sep { height: 2px; background: var(--line); box-shadow: 0 1px 0 #fff; margin: 3px 4px; }
+
+@media (max-width: 760px) {
+  /* Am Handy keine frei schwebenden Fenster – zu unhandlich beim Ziehen. Panels bleiben normal gestapelt,
+     Fenster-Chrome/Taskbar wird nicht aktiviert (siehe js/theme.js win98Windows()). */
+  .w98-win { position: static !important; width: auto !important; height: auto !important; }
+  .w98-bar { display: none; }
+}
