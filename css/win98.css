@@ -73,7 +73,7 @@ input, textarea {
 .w98-win.hidden-win { display: none; }
 .w98-bar {
   flex: 0 0 auto;
-  background: linear-gradient(90deg, var(--accent), var(--cyan));
+  background: #808080;
   color: #fff;
   font-family: 'Press Start 2P', monospace;
   font-size: 10px;
@@ -91,6 +91,40 @@ input, textarea {
 }
 .w98-win .w98-body { flex: 1 1 auto; overflow: auto; padding: 8px; }
 .w98-win .w98-resize { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; background: linear-gradient(135deg, transparent 50%, var(--line) 50%); }
+.w98-win.active .w98-bar { background: linear-gradient(90deg, var(--accent), var(--cyan)); }
+
+/* ---- Desktop-Icons: ein Symbol pro App, immer sichtbar, Klick öffnet/fokussiert das Fenster ---- */
+#w98Icons { position: fixed; left: 10px; top: 10px; z-index: 5; }
+.w98-icon {
+  position: absolute; left: 0; width: 76px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  cursor: pointer; user-select: none;
+}
+.w98-icon .w98-ico {
+  width: 34px; height: 34px; background: var(--panel);
+  border: 2px solid #fff; box-shadow: inset -2px -2px 0 0 var(--line), inset 2px 2px 0 0 #fff;
+}
+.w98-icon:active .w98-ico { box-shadow: inset 2px 2px 0 0 var(--line), inset -2px -2px 0 0 #fff; }
+.w98-icon span { font-size: 11px; color: #fff; text-shadow: 1px 1px 0 #000; text-align: center; line-height: 1.2; font-family: 'VT323', monospace; }
+
+/* ---- Rechtsklick-Kontextmenü auf dem Desktop-Hintergrund ---- */
+.w98-ctx {
+  position: fixed; z-index: 450; min-width: 190px;
+  background: var(--panel); border: 3px solid #fff;
+  box-shadow: inset -3px -3px 0 0 var(--line), inset 3px 3px 0 0 #fff, 0 0 0 2px #000;
+}
+.w98-ctx .w98-mi { padding: 8px 10px; font-size: 15px; color: #000; cursor: pointer; }
+.w98-ctx .w98-mi:hover { background: var(--accent); color: #fff; }
+
+/* ---- Boot-Sequenz beim Aktivieren des Designs (auch bei jedem Neuladen) ---- */
+#w98Boot {
+  position: fixed; inset: 0; z-index: 9000;
+  background: #000; color: #b8b8b8;
+  font-family: 'VT323', monospace; font-size: 18px;
+  padding: 28px; white-space: pre-line; cursor: pointer;
+}
+.w98-boot-cur { display: inline-block; width: 9px; height: 15px; background: #b8b8b8; animation: w98Blink 1s steps(1) infinite; vertical-align: -2px; }
+@keyframes w98Blink { 50% { opacity: 0; } }
 
 /* ---- Taskbar + Start-Menü ---- */
 #w98Bar {
@@ -110,6 +144,7 @@ input, textarea {
 }
 #w98Bar .w98-start.open { box-shadow: inset 1px 1px 0 0 var(--line), inset -1px -1px 0 0 #fff; }
 #w98Bar .w98-start .w98-flag { width: 14px; height: 14px; background: conic-gradient(var(--accent) 0 25%, var(--cyan) 0 50%, var(--green) 0 75%, var(--red) 0 100%); }
+#w98Bar .w98-tasks { display: flex; gap: 6px; overflow: hidden; }
 #w98Bar .w98-task {
   font-size: 14px; color: #000;
   background: var(--panel); border: 2px solid #fff;
@@ -117,6 +152,7 @@ input, textarea {
   padding: 4px 10px; cursor: pointer; max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 #w98Bar .w98-task.on { box-shadow: inset 1px 1px 0 0 var(--line), inset -1px -1px 0 0 #fff; }
+#w98Bar .w98-task.min { opacity: .6; }
 #w98Bar .w98-clock { margin-left: auto; font-size: 15px; color: #000; background: var(--panel2); border: 2px solid var(--line); box-shadow: inset 1px 1px 0 0 var(--line); padding: 5px 10px; }
 
 #w98Menu {
@@ -135,4 +171,5 @@ input, textarea {
      Fenster-Chrome/Taskbar wird nicht aktiviert (siehe js/theme.js win98Windows()). */
   .w98-win { position: static !important; width: auto !important; height: auto !important; }
   .w98-bar { display: none; }
+  #w98Icons { display: none; }
 }

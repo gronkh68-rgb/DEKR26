@@ -7,35 +7,26 @@
   function flag(k) { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } }
   function setFlag(k, v) { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { /* nur für diese Sitzung */ } }
   function get() { try { var v = localStorage.getItem(KEY); return THEMES.indexOf(v) >= 0 ? v : 'cp'; } catch (e) { return 'cp'; } }
-  // Farben: Hauptfarbe (Akzent) und Nebenfarbe, als Vorlage oder frei gewählt (im Browser gemerkt).
-  // Cyber und 98 haben je eigene Vorlagenlisten und eigenen Speicher, damit sich die Designs beim Umschalten nicht die Farben klauen.
+  // Farben: Hauptfarbe (Akzent) und Nebenfarbe, als Vorlage oder frei gewählt (im Browser gemerkt). Nur im Cyber-Design wählbar –
+  // 98 hat sein eigenes festes Farbschema (siehe css/win98.css :root), keine Auswahl, passt zum Desktop-Charakter.
   var CKEY = 'dekr-colors';
   var PRESETS = [
     ['gelb', 'Gelb · Cyan', '#fcee09', '#00f0ff'], ['cyan', 'Cyan · Magenta', '#00f0ff', '#ff2a9d'], ['magenta', 'Magenta · Cyan', '#ff2a9d', '#00f0ff'],
     ['gruen', 'Grün · Violett', '#39ff14', '#b14bff'], ['orange', 'Orange · Blau', '#ff7a1a', '#3ea0ff'], ['violett', 'Violett · Cyan', '#b14bff', '#00f0ff'],
     ['rot', 'Rot · Gelb', '#ff2a55', '#fcee09'], ['offrot', 'Off-Rot (Spiel-HUD)', '#ff4d3a', '#ff9a8a'], ['eier', 'Eierschale (Upgrade-Menü)', '#e9e2c8', '#b9b196']
   ];
-  var CKEY98 = 'dekr-colors-98';
-  var PRESETS98 = [
-    ['classic', 'Classic Navy · Hellblau', '#000080', '#1084d0'], ['teal', 'Petrol · Grau', '#008080', '#1084d0'],
-    ['maroon', 'Weinrot · Hellblau', '#7f0000', '#c08080'], ['forest', 'Waldgrün · Hellgrün', '#1a4d2e', '#3ea06e'],
-    ['plum', 'Pflaume · Rosa', '#4b0a63', '#c080c0'], ['slate', 'Schiefer · Hellgrau', '#2a2d34', '#9aa0a8']
-  ];
   function rgbOf(hex) {
     var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
     return m ? parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) : '252,238,9';
   }
-  function colorKey(t) { return t === '98' ? CKEY98 : CKEY; }
-  function colorPresets(t) { return t === '98' ? PRESETS98 : PRESETS; }
-  function getColors(t) {
-    var p = colorPresets(t);
-    try { var c = JSON.parse(localStorage.getItem(colorKey(t))); if (c && /^#[0-9a-f]{6}$/i.test(c.a) && /^#[0-9a-f]{6}$/i.test(c.b)) return c; } catch (e) { /* Standard */ }
-    return { a: p[0][2], b: p[0][3] };
+  function getColors() {
+    try { var c = JSON.parse(localStorage.getItem(CKEY)); if (c && /^#[0-9a-f]{6}$/i.test(c.a) && /^#[0-9a-f]{6}$/i.test(c.b)) return c; } catch (e) { /* Standard */ }
+    return { a: PRESETS[0][2], b: PRESETS[0][3] };
   }
   function applyColors(t) {
     var st = document.documentElement.style, names = ['--accent', '--acc-rgb', '--cyan', '--cy-rgb'];
-    if (t !== 'cp' && t !== '98') { names.forEach(function (n) { st.removeProperty(n); }); return; }
-    var c = getColors(t);
+    if (t !== 'cp') { names.forEach(function (n) { st.removeProperty(n); }); return; }
+    var c = getColors();
     st.setProperty('--accent', c.a); st.setProperty('--acc-rgb', rgbOf(c.a)); st.setProperty('--cyan', c.b); st.setProperty('--cy-rgb', rgbOf(c.b));
   }
   function apply(t) {
@@ -46,7 +37,7 @@
     document.documentElement.classList.toggle('fx-low', !!flag('dekr-fxlow'));
     document.documentElement.classList.toggle('lens-on', t === 'cp' && !!flag('dekr-lens'));
     var cb = document.getElementById('cpColor');
-    if (cb) cb.hidden = (t === 'plain');
+    if (cb) cb.hidden = (t !== 'cp');
     var pn = document.getElementById('cpColorPanel');
     if (pn && t === 'plain') pn.hidden = true;
     if (window.Win98) Win98.setActive(t === '98');
@@ -69,27 +60,26 @@
     // Farb-Auswahl (bei Cyber und 98 sichtbar, je mit eigener Vorlagenliste)
     var cb = document.createElement('button');
     cb.id = 'cpColor'; cb.type = 'button'; cb.className = 'btn-sm'; cb.textContent = 'Farben'; cb.title = 'Farben des Designs wählen';
-    cb.hidden = get() === 'plain';
+    cb.hidden = get() !== 'cp';
     host.appendChild(cb);
     var pn = document.createElement('div');
     pn.id = 'cpColorPanel'; pn.hidden = true;
     function renderPanel() {
-      var t = get(), presets = colorPresets(t);
-      pn.innerHTML = '<div class="cc-title">Farben</div><div class="cc-grid">' + presets.map(function (p) {
+      pn.innerHTML = '<div class="cc-title">Farben</div><div class="cc-grid">' + PRESETS.map(function (p) {
         return '<button type="button" class="cc-sw" data-a="' + p[2] + '" data-b="' + p[3] + '" title="' + p[1] + '"><i style="background:' + p[2] + '"></i><i style="background:' + p[3] + '"></i><span>' + p[1] + '</span></button>';
       }).join('') + '</div><div class="cc-own"><label>Hauptfarbe <input type="color" id="ccA"></label><label>Nebenfarbe <input type="color" id="ccB"></label></div>' +
-        (t === 'cp' ? '<label class="cc-chk"><input type="checkbox" id="ccLens"> Linseneffekt (Farbsäume, leichte Wölbung)</label>' +
-        '<label class="cc-chk"><input type="checkbox" id="ccFx"> Weniger Effekte (ruhiger, für schwache Geräte)</label>' : '') +
+        '<label class="cc-chk"><input type="checkbox" id="ccLens"> Linseneffekt (Farbsäume, leichte Wölbung)</label>' +
+        '<label class="cc-chk"><input type="checkbox" id="ccFx"> Weniger Effekte (ruhiger, für schwache Geräte)</label>' +
         '<button type="button" class="cc-reset" id="ccReset">Zurücksetzen</button>';
     }
     document.body.appendChild(pn);
     function save(a, b) {
-      try { localStorage.setItem(colorKey(get()), JSON.stringify({ a: a, b: b })); } catch (e) { /* nur für diese Sitzung */ }
+      try { localStorage.setItem(CKEY, JSON.stringify({ a: a, b: b })); } catch (e) { /* nur für diese Sitzung */ }
       applyColors(get()); sync();
     }
     function sync() {
       renderPanel();
-      var c = getColors(get());
+      var c = getColors();
       pn.querySelector('#ccA').value = c.a; pn.querySelector('#ccB').value = c.b;
       var cl = pn.querySelector('#ccLens'), cf = pn.querySelector('#ccFx');
       if (cl) cl.checked = flag('dekr-lens'); if (cf) cf.checked = flag('dekr-fxlow');
@@ -98,7 +88,7 @@
     pn.addEventListener('click', function (e) {
       var sw = e.target.closest('.cc-sw');
       if (sw) { save(sw.dataset.a, sw.dataset.b); return; }
-      if (e.target.id === 'ccReset') { var p0 = colorPresets(get())[0]; save(p0[2], p0[3]); }
+      if (e.target.id === 'ccReset') { var p0 = PRESETS[0]; save(p0[2], p0[3]); }
     });
     pn.addEventListener('input', function (e) {
       if (e.target.id === 'ccLens') { setFlag('dekr-lens', e.target.checked); apply(get()); }
@@ -484,9 +474,13 @@
   });
 
   // ---- Deukro-98-Fenstermanager: macht KR/Woche, Karte und Nachrichten zu echten, verschiebbaren
-  // Fenstern (ziehen, minimieren, maximieren, Taskbar + Start-Menü), nur aktiv im 98-Design. Greift nur
-  // die drei immer vorhandenen Panels an (nie versteckte/wechselnde wie den Kalender), ändert an ihrem
-  // Inhalt nichts – app.js rendert weiterhin in dieselben inneren IDs (#week-list, #map, #msgs, …).
+  // Fenstern (ziehen, minimieren, maximieren, Taskbar + Start-Menü + Desktop-Icons, Boot-Sequenz beim
+  // Aktivieren), nur aktiv im 98-Design. Greift nur die drei immer vorhandenen Panels an (nie versteckte/
+  // wechselnde wie den Kalender), ändert an ihrem Inhalt nichts – app.js rendert weiterhin in dieselben
+  // inneren IDs (#week-list, #map, #msgs, …). Minimieren (_) und Schließen (X) sind zwei verschiedene
+  // Zustände: minimiert bleibt in der Taskleiste (ausgegraut, Klick stellt wieder her), geschlossen
+  // verschwindet aus der Taskleiste komplett und ist nur noch über das Desktop-Icon oder das Start-Menü
+  // wieder zu öffnen – wie bei einem echten Desktop.
   window.Win98 = (function () {
     var DEFS = [
       { id: 'colWeek', sel: '#colWeek', title: 'KR / WOCHE.EXE' },
@@ -494,7 +488,7 @@
       { id: 'colMsgs', sel: '#colMsgs', title: 'NACHRICHTEN.EXE' }
     ];
     var POSKEY = 'dekr-98-pos';
-    var built = false, windows = [], zTop = 100, clockIv = null;
+    var built = false, windows = [], zTop = 100, clockIv = null, focusedId = null, bootTimer = null, ctxEl = null;
     function loadPos() { try { return JSON.parse(localStorage.getItem(POSKEY)) || {}; } catch (e) { return {}; } }
     function savePos(all) { try { localStorage.setItem(POSKEY, JSON.stringify(all)); } catch (e) { /* nur für diese Sitzung */ } }
     function persist(win) {
@@ -507,11 +501,11 @@
       return { x: Math.max(8, 16 + i * 26), y: Math.max(8, 64 + i * 22), w: Math.min(440, vw - 40), h: Math.min(480, vh - 130) };
     }
     function findWin(id) { for (var i = 0; i < windows.length; i++) if (windows[i].def.id === id) return windows[i]; return null; }
-    function setTaskActive(id, on) {
-      var t = document.querySelector('#w98Bar .w98-task[data-wid="' + id + '"]');
-      if (t) t.classList.toggle('on', on);
+    function bringFront(win) {
+      zTop++; win.el.style.zIndex = zTop; focusedId = win.def.id;
+      windows.forEach(function (w) { w.el.classList.toggle('active', w === win); });
+      renderTaskbar();
     }
-    function bringFront(win) { zTop++; win.el.style.zIndex = zTop; setTaskActive(win.def.id, true); }
     function wireDrag(win) {
       function onDown(e) {
         if (e.target.closest && e.target.closest('.w98-btns')) return;
@@ -567,11 +561,28 @@
       }
       bringFront(win); persist(win);
     }
-    function hideWin(win) { win.el.classList.add('hidden-win'); setTaskActive(win.def.id, false); }
-    function restoreWin(win) { win.el.classList.remove('hidden-win'); bringFront(win); }
+    function minimizeWin(win) {
+      win.el.classList.add('hidden-win'); win.state = 'min';
+      if (focusedId === win.def.id) { focusedId = null; win.el.classList.remove('active'); }
+      renderTaskbar();
+    }
+    function closeWin(win) {
+      win.el.classList.add('hidden-win'); win.state = 'closed';
+      if (focusedId === win.def.id) { focusedId = null; win.el.classList.remove('active'); }
+      renderTaskbar();
+    }
+    function openWin(win) { win.el.classList.remove('hidden-win'); win.state = 'open'; bringFront(win); }
     function toggleTask(id) {
       var win = findWin(id); if (!win) return;
-      if (win.el.classList.contains('hidden-win')) restoreWin(win); else hideWin(win);
+      if (win.state !== 'open') openWin(win);
+      else if (focusedId === id) minimizeWin(win);
+      else bringFront(win);
+    }
+    function renderTaskbar() {
+      var cont = document.getElementById('w98Tasks'); if (!cont) return;
+      cont.innerHTML = windows.filter(function (w) { return w.state !== 'closed'; }).map(function (w) {
+        return '<div class="w98-task' + (focusedId === w.def.id ? ' on' : '') + (w.state === 'min' ? ' min' : '') + '" data-wid="' + w.def.id + '">▣ ' + w.def.title + '</div>';
+      }).join('');
     }
     function tickClock() {
       var el = document.getElementById('w98Clock'); if (!el) return;
@@ -583,19 +594,73 @@
       windows.forEach(function (win, i) {
         var r = defaultRect(i);
         win.el.style.left = r.x + 'px'; win.el.style.top = r.y + 'px'; win.el.style.width = r.w + 'px'; win.el.style.height = r.h + 'px';
-        win.el.dataset.maxed = ''; restoreWin(win);
+        win.el.dataset.maxed = ''; openWin(win);
       });
+    }
+    // ---- Desktop-Icons: Start-Symbole für jede App, immer sichtbar, öffnen/fokussieren das zugehörige Fenster ----
+    function buildIcons() {
+      var desk = document.createElement('div'); desk.id = 'w98Icons';
+      desk.innerHTML = windows.map(function (w, i) {
+        return '<div class="w98-icon" data-wid="' + w.def.id + '" style="top:' + (10 + i * 84) + 'px"><i class="w98-ico"></i><span>' + w.def.title + '</span></div>';
+      }).join('');
+      document.body.appendChild(desk);
+      desk.addEventListener('click', function (e) {
+        var ic = e.target.closest('.w98-icon'); if (!ic) return;
+        var win = findWin(ic.dataset.wid); if (!win) return;
+        if (win.state === 'open') bringFront(win); else openWin(win);
+      });
+    }
+    // ---- Rechtsklick auf den Desktop-Hintergrund: kleines Kontextmenü, wie bei einem echten Desktop ----
+    function closeCtx() { if (ctxEl && ctxEl.parentNode) ctxEl.parentNode.removeChild(ctxEl); ctxEl = null; }
+    function wireDesktopContext() {
+      function onCtx(e) {
+        if (e.target.closest('.w98-win, #w98Bar, #w98Menu, #w98Icons, #w98Ctx')) { closeCtx(); return; }
+        e.preventDefault(); closeCtx();
+        var m = document.createElement('div'); m.id = 'w98Ctx'; m.className = 'w98-ctx';
+        m.style.left = Math.min(e.clientX, window.innerWidth - 190) + 'px'; m.style.top = Math.min(e.clientY, window.innerHeight - 90) + 'px';
+        m.innerHTML = '<div class="w98-mi" data-act="reset">Fenster zurücksetzen</div><div class="w98-mi" data-act="reload">Desktop neu laden</div>';
+        document.body.appendChild(m); ctxEl = m;
+        m.addEventListener('click', function (ev) {
+          var mi = ev.target.closest('.w98-mi'); if (!mi) return; closeCtx();
+          if (mi.dataset.act === 'reset') resetAll(); else location.reload();
+        });
+      }
+      document.addEventListener('contextmenu', onCtx);
+      document.addEventListener('pointerdown', function (e) { if (ctxEl && !e.target.closest('#w98Ctx')) closeCtx(); });
+      wireDesktopContext._off = function () { document.removeEventListener('contextmenu', onCtx); };
+    }
+    // ---- Boot-Sequenz: kurzer Textaufbau beim Aktivieren (auch bei jedem Neuladen), überdeckt den schon fertig
+    // aufgebauten Desktop kurz, Klick/Taste überspringt sofort ----
+    function bootSequence() {
+      var el = document.createElement('div'); el.id = 'w98Boot';
+      var lines = ['DEUKRO98 BIOS · KR-VERWALTUNG', 'Speichertest ... OK', 'Lade KR / WOCHE.EXE ...', 'Lade KARTE.EXE ...', 'Lade NACHRICHTEN.EXE ...', 'Starte Shell ...'];
+      el.innerHTML = '<div class="w98-boot-lines"></div><div class="w98-boot-cur"></div>';
+      document.body.appendChild(el);
+      var box = el.querySelector('.w98-boot-lines'), i = 0, done = false;
+      function finish() {
+        if (done) return; done = true; clearTimeout(bootTimer); bootTimer = null;
+        if (el.parentNode) el.parentNode.removeChild(el);
+      }
+      function step() {
+        if (i >= lines.length) { bootTimer = setTimeout(finish, 240); return; }
+        box.textContent += (i ? '\n' : '') + lines[i++];
+        bootTimer = setTimeout(step, 150);
+      }
+      bootTimer = setTimeout(step, 120);
+      el.addEventListener('pointerdown', finish);
+      document.addEventListener('keydown', finish, { once: true });
+      bootSequence._off = finish;
     }
     function buildTaskbar() {
       var bar = document.createElement('div'); bar.id = 'w98Bar';
       bar.innerHTML = '<div class="w98-start" id="w98StartBtn"><span class="w98-flag"></span>START</div>' +
-        windows.map(function (w) { return '<div class="w98-task on" data-wid="' + w.def.id + '">▣ ' + w.def.title + '</div>'; }).join('') +
-        '<div class="w98-clock" id="w98Clock">00:00</div>';
+        '<div id="w98Tasks" class="w98-tasks"></div><div class="w98-clock" id="w98Clock">00:00</div>';
       document.body.appendChild(bar);
       var menu = document.createElement('div'); menu.id = 'w98Menu'; menu.className = 'hidden-win';
       menu.innerHTML = windows.map(function (w) { return '<div class="w98-mi" data-wid="' + w.def.id + '"><span class="w98-ck"></span>' + w.def.title + ' öffnen</div>'; }).join('') +
         '<div class="w98-sep"></div><div class="w98-mi" data-reset="1"><span class="w98-ck"></span>Fenster zurücksetzen</div>';
       document.body.appendChild(menu);
+      renderTaskbar();
       bar.addEventListener('click', function (e) {
         var t = e.target.closest('.w98-task'); if (t) { toggleTask(t.dataset.wid); return; }
         if (e.target.closest('#w98StartBtn')) {
@@ -607,7 +672,7 @@
         var mi = e.target.closest('.w98-mi'); if (!mi) return;
         menu.classList.add('hidden-win'); bar.querySelector('.w98-start').classList.remove('open');
         if (mi.dataset.reset) { resetAll(); return; }
-        var win = findWin(mi.dataset.wid); if (win) restoreWin(win);
+        var win = findWin(mi.dataset.wid); if (win) openWin(win);
       });
       document.addEventListener('click', function (e) {
         if (!menu.classList.contains('hidden-win') && !e.target.closest('#w98Menu') && !e.target.closest('#w98StartBtn')) {
@@ -626,36 +691,45 @@
         el.classList.add('w98-win');
         var bar = document.createElement('div');
         bar.className = 'w98-bar';
-        bar.innerHTML = '<span>' + def.title + '</span><span class="w98-btns"><b data-w98min title="Minimieren">_</b><b data-w98max title="Maximieren">▢</b><b data-w98close title="Ausblenden">X</b></span>';
+        bar.innerHTML = '<span>' + def.title + '</span><span class="w98-btns"><b data-w98min title="Minimieren">_</b><b data-w98max title="Maximieren">▢</b><b data-w98close title="Schließen">X</b></span>';
         el.insertBefore(bar, el.firstChild);
         var resize = document.createElement('div'); resize.className = 'w98-resize';
         el.appendChild(resize);
         var r = saved[def.id] || defaultRect(i);
         el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; el.style.height = r.h + 'px';
-        var win = { def: def, el: el, bar: bar, resize: resize };
+        var win = { def: def, el: el, bar: bar, resize: resize, state: 'open' };
         windows.push(win);
         wireDrag(win); wireResize(win);
-        bar.querySelector('[data-w98min]').onclick = function (e) { e.stopPropagation(); hideWin(win); };
+        bar.querySelector('[data-w98min]').onclick = function (e) { e.stopPropagation(); minimizeWin(win); };
         bar.querySelector('[data-w98max]').onclick = function (e) { e.stopPropagation(); toggleMax(win); };
-        bar.querySelector('[data-w98close]').onclick = function (e) { e.stopPropagation(); hideWin(win); };
+        bar.querySelector('[data-w98close]').onclick = function (e) { e.stopPropagation(); closeWin(win); };
+        bar.addEventListener('dblclick', function (e) { if (!e.target.closest('.w98-btns')) toggleMax(win); });
         el.addEventListener('mousedown', function () { bringFront(win); });
       });
+      buildIcons();
       buildTaskbar();
+      wireDesktopContext();
+      if (windows.length) bringFront(windows[windows.length - 1]);
       built = true;
+      bootSequence();
     }
     function teardown() {
       if (!built) return;
       clearInterval(clockIv);
+      if (bootSequence._off) { bootSequence._off(); bootSequence._off = null; }
+      closeCtx();
+      if (wireDesktopContext._off) { wireDesktopContext._off(); wireDesktopContext._off = null; }
       windows.forEach(function (win) {
-        win.el.classList.remove('w98-win', 'hidden-win');
+        win.el.classList.remove('w98-win', 'hidden-win', 'active');
         ['left', 'top', 'width', 'height', 'zIndex'].forEach(function (k) { win.el.style[k] = ''; });
         delete win.el.dataset.maxed; delete win.el.dataset.pl; delete win.el.dataset.pt; delete win.el.dataset.pw; delete win.el.dataset.ph;
         if (win.bar.parentNode) win.bar.parentNode.removeChild(win.bar);
         if (win.resize.parentNode) win.resize.parentNode.removeChild(win.resize);
       });
-      windows = [];
+      windows = []; focusedId = null;
       var bar = document.getElementById('w98Bar'); if (bar) bar.remove();
       var menu = document.getElementById('w98Menu'); if (menu) menu.remove();
+      var icons = document.getElementById('w98Icons'); if (icons) icons.remove();
       built = false;
     }
     return { setActive: function (on) { if (on) build(); else teardown(); } };
