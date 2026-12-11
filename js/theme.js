@@ -488,7 +488,7 @@
       { id: 'colMsgs', sel: '#colMsgs', title: 'NACHRICHTEN.EXE' }
     ];
     var POSKEY = 'dekr-98-pos';
-    var built = false, windows = [], zTop = 100, clockIv = null, focusedId = null, bootTimer = null, ctxEl = null;
+    var built = false, windows = [], zTop = 100, clockIv = null, focusedId = null, bootTimer = null, ctxEl = null, bootWaitMo = null;
     function loadPos() { try { return JSON.parse(localStorage.getItem(POSKEY)) || {}; } catch (e) { return {}; } }
     function savePos(all) { try { localStorage.setItem(POSKEY, JSON.stringify(all)); } catch (e) { /* nur für diese Sitzung */ } }
     function persist(win) {
@@ -498,7 +498,8 @@
     }
     function defaultRect(i) {
       var vw = window.innerWidth, vh = window.innerHeight;
-      return { x: Math.max(8, 16 + i * 26), y: Math.max(8, 64 + i * 22), w: Math.min(440, vw - 40), h: Math.min(480, vh - 130) };
+      var rail = vw > 950 ? 196 : 8;   // Platz für die linke Navigation (.rail), die kein Fenster ist und nicht verdeckt werden soll
+      return { x: Math.max(8, rail + i * 26), y: Math.max(8, 64 + i * 22), w: Math.min(440, vw - rail - 20), h: Math.min(480, vh - 130) };
     }
     function findWin(id) { for (var i = 0; i < windows.length; i++) if (windows[i].def.id === id) return windows[i]; return null; }
     function bringFront(win) {
@@ -599,9 +600,11 @@
     }
     // ---- Desktop-Icons: Start-Symbole für jede App, immer sichtbar, öffnen/fokussieren das zugehörige Fenster ----
     function buildIcons() {
+      var rail = window.innerWidth > 950 ? 196 : 8;   // nicht über der linken Navigation (.rail) schweben
       var desk = document.createElement('div'); desk.id = 'w98Icons';
+      desk.style.left = (rail + 8) + 'px';
       desk.innerHTML = windows.map(function (w, i) {
-        return '<div class="w98-icon" data-wid="' + w.def.id + '" style="top:' + (10 + i * 84) + 'px"><i class="w98-ico"></i><span>' + w.def.title + '</span></div>';
+        return '<div class="w98-icon" data-wid="' + w.def.id + '" style="top:' + (64 + i * 84) + 'px"><i class="w98-ico"></i><span>' + w.def.title + '</span></div>';
       }).join('');
       document.body.appendChild(desk);
       desk.addEventListener('click', function (e) {
@@ -651,6 +654,17 @@
       document.addEventListener('keydown', finish, { once: true });
       bootSequence._off = finish;
     }
+    // Der generische App-Lader (#appBoot, höherer z-index) deckt alles ab, bis Store bereit ist oder sein
+    // 6s-Sicherheitsnetz greift – unsere BIOS-Zeilen sollen erst DANACH laufen, sonst laufen sie unsichtbar
+    // dahinter ab und sind beim ersten Laden nie zu sehen.
+    function startBoot() {
+      var ab = document.getElementById('appBoot');
+      if (!ab) { bootSequence(); return; }
+      bootWaitMo = new MutationObserver(function () {
+        if (!document.getElementById('appBoot')) { bootWaitMo.disconnect(); bootWaitMo = null; bootSequence(); }
+      });
+      bootWaitMo.observe(document.body, { childList: true });
+    }
     function buildTaskbar() {
       var bar = document.createElement('div'); bar.id = 'w98Bar';
       bar.innerHTML = '<div class="w98-start" id="w98StartBtn"><span class="w98-flag"></span>START</div>' +
@@ -697,6 +711,7 @@
         el.appendChild(resize);
         var r = saved[def.id] || defaultRect(i);
         el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; el.style.height = r.h + 'px';
+        el.style.zIndex = ++zTop;   // jedes Fenster braucht von Anfang an einen z-index über den Desktop-Icons, sonst scheinen die durch
         var win = { def: def, el: el, bar: bar, resize: resize, state: 'open' };
         windows.push(win);
         wireDrag(win); wireResize(win);
@@ -711,11 +726,12 @@
       wireDesktopContext();
       if (windows.length) bringFront(windows[windows.length - 1]);
       built = true;
-      bootSequence();
+      startBoot();
     }
     function teardown() {
       if (!built) return;
       clearInterval(clockIv);
+      if (bootWaitMo) { bootWaitMo.disconnect(); bootWaitMo = null; }
       if (bootSequence._off) { bootSequence._off(); bootSequence._off = null; }
       closeCtx();
       if (wireDesktopContext._off) { wireDesktopContext._off(); wireDesktopContext._off = null; }
