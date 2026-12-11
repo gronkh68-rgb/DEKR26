@@ -71,7 +71,7 @@ window.AdminM = (function () {
     return '<div class="acct-line" data-sqrid="' + esc(q.id) + '"><b>KR ' + esc(q.kr) + '</b> · ID-' + esc(String(q.id || '').slice(-6).toUpperCase()) + ' · ' + sqrStatus(q) + '</div>' +
       '<div class="qr-add"><button type="button" class="btn-sm" data-sqrcard="' + esc(q.id) + '">QR zeigen</button>' +
       '<button type="button" class="btn-sm" data-sqrre="' + esc(q.id) + '">Neu zuweisen</button>' +
-      '<button type="button" class="btn-sm btn-warn" data-sqrdel="' + esc(q.id) + '">Löschen</button></div>';
+      '<button type="button" class="btn-sm btn-warn" data-sqrclear="' + esc(q.id) + '">Leermelden</button></div>';
   }
   function sqrSection(state) {
     var list = StatusQr.list(state);
@@ -226,8 +226,8 @@ window.AdminM = (function () {
         nkr = Util.normKr(nkr);
         if (!nkr) return;
         StatusQr.reassign(Store.get(), t.dataset.sqrre, nkr, Util.getName()).then(function () { render(root, Store.get()); toastFn('Neu zugewiesen: KR ' + nkr); }).catch(function (x) { toastFn((x && x.message) || 'Fehlgeschlagen', true); });
-      } else if (t.dataset.sqrdel) {
-        Util.armTap(t, function () { StatusQr.remove(t.dataset.sqrdel).then(function () { render(root, Store.get()); }).catch(function () { toastFn('Löschen fehlgeschlagen', true); }); });
+      } else if (t.dataset.sqrclear) {
+        Util.armTap(t, function () { StatusQr.clear(Store.get(), t.dataset.sqrclear, Util.getName()).then(function () { render(root, Store.get()); toastFn('Leer gemeldet'); }).catch(function () { toastFn('Leermelden fehlgeschlagen', true); }); });
       } else if (t.dataset.devrm) {
         var pr = t.dataset.devrm.split('|');
         Util.armTap(t, function () { Account.removeDevice(Store.get(), pr[0], pr[1]).catch(function () { toastFn('Zurücksetzen fehlgeschlagen', true); }); });

@@ -1,5 +1,10 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.71', d: '11.12.2026', items: [
+    'Status-QR: Nach dem Bestätigen wird die hinterlegte KR automatisch zurückgesetzt – der gedruckte Code ist sofort wieder frei für die nächste KR, ohne "Neu zuweisen".',
+    'Status-QR am Handy: "Löschen" ersetzt durch "Leermelden" (setzt nur zurück, löscht den Code nicht); echtes Löschen bleibt im Dashboard.',
+    'Fix: Status-QR konnte erneut eine Benachrichtigung auslösen, obwohl schon lange bestätigt – lag daran, dass die zugehörige Meldung nach 14 Tagen aufgeräumt wurde. Der Bestätigt-Status wird jetzt dauerhaft am Code selbst vermerkt.'
+  ] },
   { v: '2.70', d: '10.12.2026', items: [
     'Neu: Linke Navigationsleiste am PC – Übersicht, Kalender, Karte sowie alle Komm-Bereiche mit Schildern (Nachrichten, Chats, Podest, Überspielen, Probleme) und Accounts/Admin.',
     'Neu: Kalender mit Wochen- und Monatsansicht (eigener Bereich, Pfeiltasten ‹ › und „Heute“ gelten auch hier); Tippen auf einen Tag oder eine KR springt zurück ins Brett.',

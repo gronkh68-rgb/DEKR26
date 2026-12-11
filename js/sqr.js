@@ -1,6 +1,8 @@
 // Status-QR: ein druckbarer, wiederverwendbarer QR-Code für genau eine KR (siehe status.html).
 // Scannen braucht keine Anmeldung, zeigt dem Scannenden „Bestätigt" und löst beim nächsten offenen
 // Dashboard eine Nachricht aus – die KR selbst (Status, Position …) wird dadurch nicht verändert.
+// Die Zuweisung am Status-QR-Code selbst wird nach der Bestätigung automatisch zurückgesetzt (siehe
+// watch()/clear()), der gedruckte Code ist dann sofort wieder frei für die nächste KR.
 // Die Zuordnung (welche KR) lässt sich jederzeit neu setzen (reassign), ohne den gedruckten Code zu ändern.
 // Jede Zuweisung hat eine eigene Generation „gen" (als Text, z.B. '1', '2', …); bestätigt wird unter
 // sqr/<id>/g/<gen>, nie am Eintrag selbst – so kann ein zwischenzeitlich veralteter Scan (alte Generation)
@@ -38,6 +40,9 @@ window.StatusQr = (function () {
     return Store.updateSqr(id, { kr: String(kr).trim().slice(0, 20), by: String(by || '').trim().slice(0, 40), gen: gen, updated: Date.now() });
   }
   function remove(id) { return Store.removeSqr(id); }
+  // Leermelden: Zuweisung zurücksetzen (wie reassign auf "–"), der gedruckte Code und seine ID bleiben
+  // bestehen und sind sofort wieder frei für die nächste KR – im Unterschied zu remove() kein echtes Löschen.
+  function clear(state, id, by) { return reassign(state, id, '–', by); }
   // Mehrere Blanko-Codes auf einmal anlegen (noch keiner KR zugewiesen, siehe "–"); n Stück nacheinander,
   // damit keine zwei dieselbe Util.uid() bekommen.
   function createMany(n, by) {
@@ -53,7 +58,14 @@ window.StatusQr = (function () {
   // Ein offenes Dashboard merkt sich den letzten bekannten Bestätigungsstand und meldet jede neue
   // Bestätigung der jeweils aktuellen Generation als Nachricht (Feed/Ton). Beim ersten Durchlauf nach
   // dem Laden werden vorhandene Bestätigungen nicht nachträglich gemeldet.
-  var seen = null;
+  // Ob eine Bestätigung schon gemeldet wurde, steht dauerhaft am Eintrag selbst (q.notified = "gen@at") –
+  // NICHT an der Existenz der zugehörigen Nachricht in state.msgs, die nach 14 Tagen aufgeräumt wird
+  // (sonst hält das System eine längst bestätigte, aber aufgeräumte Meldung für neu und meldet erneut).
+  // Zusätzlich: eine bestätigte Zuweisung wird automatisch zurückgesetzt (siehe clear()), der Code ist
+  // dann sofort wieder frei für die nächste KR, ohne dass jemand von Hand "Neu zuweisen" drücken muss.
+  // Das Zurücksetzen braucht Admin-Rechte (siehe firebase-rules.json) – klappt zuverlässig, solange
+  // irgendein Dashboard mit Admin-Anmeldung offen ist; andere Geräte dürfen es versuchen, schadet nicht.
+  var seen = null, clearing = {};
   function watch(state) {
     var sq = state.sqr || {}, first = !seen;
     seen = seen || {};
@@ -61,19 +73,24 @@ window.StatusQr = (function () {
       var t = sq[id], c = current(t);
       if (!t || !c) return;
       var mark = t.gen + '@' + c.at;
-      if (seen[id] === mark) return;
-      seen[id] = mark;
-      if (first) return;
-      var already = Object.keys(state.msgs || {}).some(function (mid) {
-        var m = state.msgs[mid]; return m && m.type === 'sqr' && m.sqrId === id && m.sqrGen === t.gen;
-      });
-      if (already) return;
-      Store.addMsg({
-        type: 'sqr', kr: t.kr, sqrId: id, sqrGen: t.gen, by: c.by || 'Status-QR',
-        text: 'KR ' + t.kr + ' bestätigt' + (c.by ? ' von ' + c.by : '') + ' (Status-QR)'
-      }).catch(function () { /* nächster Durchlauf versucht es erneut */ });
+      if (seen[id] !== mark) {
+        seen[id] = mark;
+        if (t.notified !== mark) {
+          Store.updateSqr(id, { notified: mark }).catch(function () { /* nächster Durchlauf versucht es erneut */ });
+          if (!first) {
+            Store.addMsg({
+              type: 'sqr', kr: t.kr, sqrId: id, sqrGen: t.gen, by: c.by || 'Status-QR',
+              text: 'KR ' + t.kr + ' bestätigt' + (c.by ? ' von ' + c.by : '') + ' (Status-QR)'
+            }).catch(function () { /* nächster Durchlauf versucht es erneut */ });
+          }
+        }
+      }
+      if (t.kr !== '–' && clearing[id] !== mark) {
+        clearing[id] = mark;
+        clear(state, id, '').catch(function () { /* nur ein Dashboard mit Admin-Rechten kann das wirklich schreiben */ });
+      }
     });
   }
 
-  return { list: list, current: current, openKrs: openKrs, url: url, create: create, createMany: createMany, reassign: reassign, remove: remove, watch: watch };
+  return { list: list, current: current, openKrs: openKrs, url: url, create: create, createMany: createMany, reassign: reassign, clear: clear, remove: remove, watch: watch };
 })();
