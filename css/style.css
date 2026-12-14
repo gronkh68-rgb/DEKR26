@@ -61,6 +61,8 @@ a.tag:hover { color: var(--text); border-color: var(--accent); }
 .kr { margin-bottom: 6px; }
 .kr-n { font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.chip-row { display: inline-flex; align-items: center; gap: 4px; }
+.chip-kis { padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; color: var(--accent); background: var(--panel2); font-size: 11px; font-weight: 600; letter-spacing: .02em; white-space: nowrap; }
 .chip { padding: 2px 8px; border: 1px solid var(--orange); color: var(--orange); background: transparent; font-size: 12px; border-radius: 4px; }
 .chip.done { border-color: var(--green); color: var(--green); background: rgba(63,184,104,.1); }
 .chip.sel { background: var(--accent); border-color: var(--accent); color: #0d1522; }

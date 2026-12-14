@@ -617,10 +617,10 @@
         (allClosed ? 'abgeschlossen' : ts.filter(function (t) { return t.done; }).length + '/' + ts.length) + '</span></div><div class="chips">';
       ts.sort(function (a, b) { return a.pos < b.pos ? -1 : 1; }).forEach(function (t) {
         var isSel = sel && (sel.id ? sel.id === t.id : sel.hall === t.hall && sel.pos === t.pos);
-        var kis = (t.k1 || t.k2 || t.k5 || t.kf) ? ' <small class="kis">' + esc(kistenBadgeText(t)) + '</small>' : '';
-        html += '<button class="chip' + (t.closed ? ' closed' : t.done ? ' done' : '') + (isSel ? ' sel' : '') +
+        var kis = (t.k1 || t.k2 || t.k5 || t.kf) ? '<span class="kis chip-kis">' + esc(kistenBadgeText(t)) + '</span>' : '';
+        html += '<span class="chip-row"><button class="chip' + (t.closed ? ' closed' : t.done ? ' done' : '') + (isSel ? ' sel' : '') +
           '" data-id="' + esc(t.id) + '">' +
-          (t.pos ? esc(Halls.label(t.hall, t.pos)) : t.from ? 'Lieferung Halle ' + esc(t.from) : 'ohne Position') + kis + '</button>';
+          (t.pos ? esc(Halls.label(t.hall, t.pos)) : t.from ? 'Lieferung Halle ' + esc(t.from) : 'ohne Position') + '</button>' + kis + '</span>';
       });
       html += '</div></div>';
     });
