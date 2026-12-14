@@ -1,5 +1,11 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.75', d: '14.12.2026', items: [
+    'Admin: Ansicht-Filter "Komplett ausblenden" und "Maschine ausblenden" ergänzt (neben Schrumpftunnel/Halle-27) – wirkt nur auf die eigene Anzeige.',
+    'Kisten (K1/K2/K5/Flach) stehen jetzt direkt am Stellplatz in der Liste statt separat im Kopf der KR-Karte.',
+    '"+ KR" (manuelles Planen) kann jetzt Lieferumfang "Elektro" setzen und Kisten direkt mit eingeben – für Maschinen, deren Elektro-Zubehör eine eigene KR hat, die nicht im MIPP steht.',
+    'Deukro 98: Kalenderansicht korrigiert – Wochenend-Spalten waren fast unsichtbar, Heat-Leiste hatte falsche Theme-Farbe, Desktop-Icons überlappten die Kalender-Überschrift.'
+  ] },
   { v: '2.74', d: '11.12.2026', items: [
     'Deukro 98: linke Navigation (Kalender, Admin, Chats, Probleme, Accounts, …) verschwindet vom Desktop und zieht ins Start-Menü – echte Desktop-Optik, Funktion bleibt unverändert erreichbar.'
   ] },

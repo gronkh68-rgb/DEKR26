@@ -92,6 +92,7 @@
     if (extra && extra.imp) t.impAt = extra.imp;
     if (extra && extra.posAlt) t.posAlt = extra.posAlt;
     if (extra && extra.posResolved) t.posResolved = true;
+    var manualKis = extra && (extra.k1 || extra.k2 || extra.k5 || extra.kf);
     // Verlauf: bei jeder erkannten Verschiebung/Änderung wird der vorherige Stand angehängt (höchstens die letzten 12 Einträge)
     var carryHist = (prev && prev.hist) || [];
     if (extra && extra.chg) {
@@ -102,10 +103,17 @@
     } else if (prev && prev.chg) { t.chg = prev.chg; t.chgK = prev.chgK; t.chgAt = prev.chgAt; if (prev.movedFrom) t.movedFrom = prev.movedFrom; }
     if (carryHist.length) t.hist = carryHist;
     var src = cur || prev;   // „abgeschlossen" und Kisten bleiben bei erneutem Planen/Import erhalten
-    if (src && src.k1) t.k1 = src.k1;
-    if (src && src.k2) t.k2 = src.k2;
-    if (src && src.k5) t.k5 = src.k5;
-    if (src && src.kf) t.kf = src.kf;
+    if (manualKis) {
+      if (extra.k1) t.k1 = extra.k1;
+      if (extra.k2) t.k2 = extra.k2;
+      if (extra.k5) t.k5 = extra.k5;
+      if (extra.kf) t.kf = extra.kf;
+    } else {
+      if (src && src.k1) t.k1 = src.k1;
+      if (src && src.k2) t.k2 = src.k2;
+      if (src && src.k5) t.k5 = src.k5;
+      if (src && src.kf) t.kf = src.kf;
+    }
     if (src && src.closed) { t.done = true; t.closed = true; t.closedAt = src.closedAt; t.closedBy = src.closedBy; }
     ops.push({ coll: 'tasks', id: id, val: t });
     return ops;
@@ -126,8 +134,12 @@
       toast('Buchstabe ' + pp.pos.charAt(0) + ' gibt es in ' + Halls.get(hallId).name + ' nicht (vorhanden: ' + Halls.rowLetters(hallId).split('').join(' ') + ')');
       return;
     }
-    Store.batch(planOps(kr, pos, day, hallId, null, hallId)).catch(function () { toast('Speichern fehlgeschlagen'); });
-    $('pKr').value = ''; $('pPos').value = '';
+    var scope = $('pScope').value || null;
+    var extra = (scope || +$('pK1').value || +$('pK2').value || +$('pK5').value || +$('pKf').value) ? {
+      scope: scope, k1: +$('pK1').value || 0, k2: +$('pK2').value || 0, k5: +$('pK5').value || 0, kf: +$('pKf').value || 0
+    } : null;
+    Store.batch(planOps(kr, pos, day, hallId, extra, hallId)).catch(function () { toast('Speichern fehlgeschlagen'); });
+    $('pKr').value = ''; $('pPos').value = ''; $('pScope').value = ''; $('pK1').value = ''; $('pK2').value = ''; $('pK5').value = ''; $('pKf').value = '';
   };
 
   // Empfänger: Dashboard (allgemein), alle QR-Besitzer oder ein bestimmter Code
@@ -306,14 +318,15 @@
 
   var openProb = {};   // KR -> offenes Problem vorhanden
   var waveKr = {};     // KR -> unbestätigte „Beipack bereit“-Meldung (Position pulsiert mit Druckwellen)
-  function badges(t) {
+  function badges(t, noKis) {
     var fresh = t.chg && Date.now() - t.chgAt < 864e5;   // Vermerk 24 Stunden lang
     var arr = [];
     if (t.from) arr.push('<span class="badge">aus Halle ' + esc(t.from) + '</span>');
     if (t.scope) arr.push('<span class="badge">' + esc(t.scope) + '</span>');
     var cb = Countries.badge(t.country || (t.usa ? 'US' : '')); if (cb) arr.push(cb);
     if (fresh) arr.push('<span class="badge chg" title="' + esc(t.chg) + ' – Verlauf anzeigen" data-hist="' + esc(t.id) + '">' + esc(t.chgK || 'geändert') + (t.scope ? ' · ' + esc(t.scope) : '') + (t.chgK === 'verschoben' && t.movedFrom ? ' von ' + esc(t.movedFrom) : '') + '</span>');
-    if (t.k1 || t.k2 || t.k5 || t.kf) arr.push('<span class="badge kis" title="Kisten">' + kistenBadgeText(t) + '</span>');
+    // Kisten stehen bei den Karten (krCards) direkt am Stellplatz-Chip, hier nur dort zeigen, wo es keinen Chip gibt (z.B. Karten-Detail)
+    if (!noKis && (t.k1 || t.k2 || t.k5 || t.kf)) arr.push('<span class="badge kis" title="Kisten">' + kistenBadgeText(t) + '</span>');
     if (openProb[t.kr]) arr.push('<span class="badge prob">Problem</span>');
     if (t.posAlt && t.posAlt.length) arr.push('<span class="badge warnrow" title="MIPP nennt mehrere Positionen: ' + esc([t.pos].concat(t.posAlt).join(' oder ')) + ' – bitte im Detail eine auswählen">Position?!</span>');
     // A7: Position liegt auf einer Zeile, die das Hallenraster nicht kennt (z. B. nach Umbau oder Importfehler)
@@ -599,14 +612,15 @@
     order.forEach(function (kr) {
       var ts = groups[kr];
       var all = ts.every(function (t) { return t.done; }), allClosed = ts.every(function (t) { return t.closed; });
-      html += '<div class="card kr ' + (allClosed ? 'closed' : all ? 'ok' : 'open') + '"><div class="kr-n"><span>KR ' + esc(kr) + badges(ts[0]) + '</span>' +
+      html += '<div class="card kr ' + (allClosed ? 'closed' : all ? 'ok' : 'open') + '"><div class="kr-n"><span>KR ' + esc(kr) + badges(ts[0], true) + '</span>' +
         '<span style="color:' + (allClosed ? 'var(--dim)' : all ? 'var(--green)' : 'var(--orange)') + '">' +
         (allClosed ? 'abgeschlossen' : ts.filter(function (t) { return t.done; }).length + '/' + ts.length) + '</span></div><div class="chips">';
       ts.sort(function (a, b) { return a.pos < b.pos ? -1 : 1; }).forEach(function (t) {
         var isSel = sel && (sel.id ? sel.id === t.id : sel.hall === t.hall && sel.pos === t.pos);
+        var kis = (t.k1 || t.k2 || t.k5 || t.kf) ? ' <small class="kis">' + esc(kistenBadgeText(t)) + '</small>' : '';
         html += '<button class="chip' + (t.closed ? ' closed' : t.done ? ' done' : '') + (isSel ? ' sel' : '') +
           '" data-id="' + esc(t.id) + '">' +
-          (t.pos ? esc(Halls.label(t.hall, t.pos)) : t.from ? 'Lieferung Halle ' + esc(t.from) : 'ohne Position') + '</button>';
+          (t.pos ? esc(Halls.label(t.hall, t.pos)) : t.from ? 'Lieferung Halle ' + esc(t.from) : 'ohne Position') + kis + '</button>';
       });
       html += '</div></div>';
     });
@@ -2089,6 +2103,7 @@
       var rc = (Store.get().settings || {}).regcode || '';
       if (document.activeElement !== $('codeIn')) $('codeIn').value = rc;
       $('hideShr').checked = localStorage.getItem('dekr26_hide_shr') === '1'; $('hide27').checked = localStorage.getItem('dekr26_hide_27') === '1';
+      $('hideKompl').checked = localStorage.getItem('dekr26_hide_kompl') === '1'; $('hideMasch').checked = localStorage.getItem('dekr26_hide_masch') === '1';
       if (!$('ctyRoot').firstChild) CtyEdit.mount($('ctyRoot')); else CtyEdit.refresh($('ctyRoot'));
       $('codeInfo').textContent = rc ? 'Aktiver Code: ' + rc + ' (steckt in neu erzeugten QR-Links)' : 'Kein Code: Jedes Gerät, das die Seite öffnet, kann eine Anfrage senden.';
     }
@@ -2114,8 +2129,9 @@
     }).catch(function () { toast('Fehlgeschlagen (Admin angemeldet?)'); });
   };
   // Ansichtsfilter des Admins: nur die Anzeige, importiert und gespeichert wird weiter alles
-  ['hideShr', 'hide27'].forEach(function (id) {
-    $(id).onchange = function () { try { localStorage.setItem(id === 'hideShr' ? 'dekr26_hide_shr' : 'dekr26_hide_27', this.checked ? '1' : '0'); } catch (e) { /* ignorieren */ } Store.refresh(); };
+  var HIDE_LS = { hideShr: 'dekr26_hide_shr', hide27: 'dekr26_hide_27', hideKompl: 'dekr26_hide_kompl', hideMasch: 'dekr26_hide_masch' };
+  Object.keys(HIDE_LS).forEach(function (id) {
+    $(id).onchange = function () { try { localStorage.setItem(HIDE_LS[id], this.checked ? '1' : '0'); } catch (e) { /* ignorieren */ } Store.refresh(); };
   });
   $('admOpen').onclick = function () { $('admModal').hidden = false; renderAdmin(); };
   $('admClose').onclick = function () { $('admModal').hidden = true; };

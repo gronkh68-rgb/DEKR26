@@ -68,6 +68,13 @@
           <select id="pHall"></select>
         </div>
         <input id="pPos" placeholder="Position (optional), z.B. 7 42 Z">
+        <select id="pScope"><option value="">Lieferumfang (optional)</option><option value="Elektro">Elektro (eigene KR, nicht im MIPP)</option></select>
+        <div class="row kr-kisten">
+          <input id="pK1" type="number" min="0" placeholder="K1">
+          <input id="pK2" type="number" min="0" placeholder="K2">
+          <input id="pK5" type="number" min="0" placeholder="K5">
+          <input id="pKf" type="number" min="0" placeholder="Flach">
+        </div>
         <button class="btn-main">Planen</button>
       </form>
       <div class="daybar" id="dayBar"></div>
@@ -220,6 +227,8 @@
       <div class="note" id="codeInfo"></div>
       <div class="col-title orb" style="margin:10px 0 6px">Ansicht (nur für dich als Admin)</div>
       <label class="chk"><input type="checkbox" id="hideShr"> Schrumpftunnel-Einträge ausblenden</label>
+      <label class="chk"><input type="checkbox" id="hideKompl"> Komplett-Einträge ausblenden</label>
+      <label class="chk"><input type="checkbox" id="hideMasch"> Maschine-Einträge ausblenden</label>
       <label class="chk"><input type="checkbox" id="hide27"> KR aus Halle 27 ausblenden</label>
       <div class="empty">Nur die Anzeige. Der Import und alle anderen Accounts bleiben unverändert.</div>
       <div class="col-title orb" style="margin:10px 0 6px">Länder und Punkte</div>

@@ -179,6 +179,9 @@ input, textarea {
 .rail.w98-railmenu .r-it:hover, .rail.w98-railmenu .r-it.on { background: var(--accent); color: #fff; }
 .rail.w98-railmenu .r-it .ric { color: inherit; }
 
+/* Kalender und Karten-Vollbild haben an der Stelle eigene Kopfzeilen – Desktop-Icons würden sie verdecken */
+.app.mode-cal ~ #w98Icons, .app.mode-map ~ #w98Icons { display: none; }
+
 @media (max-width: 760px) {
   /* Am Handy keine frei schwebenden Fenster – zu unhandlich beim Ziehen. Panels bleiben normal gestapelt,
      Fenster-Chrome/Taskbar wird nicht aktiviert (siehe js/theme.js win98Windows()). */

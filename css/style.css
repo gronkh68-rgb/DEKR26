@@ -1,6 +1,6 @@
 :root {
   --bg: #14171c; --panel: #1c2027; --panel2: #232830; --line: #2d333d;
-  --accent: #5b9cf5; --green: #3fb868; --orange: #e8963a; --red: #e5534b;
+  --accent: #5b9cf5; --acc-rgb: 91,156,245; --green: #3fb868; --orange: #e8963a; --red: #e5534b;
   --text: #e3e6eb; --dim: #8a93a0;
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -686,7 +686,7 @@ svg.map.plan .cell-t { font-size: 15px; stroke: rgba(0,0,0,.55); stroke-width: .
 .cal-scroll { flex: 1; min-height: 0; overflow: auto; padding-bottom: 6px; }
 .cal-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; width: 100%; }
 .cdy { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px; min-height: 0; height: 100%; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.cdy.sat, .cdy.sun { background: rgba(255,255,255,.02); }
+.cdy.sat, .cdy.sun { background: linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.05)), var(--panel); }
 .cdy.today { border-color: var(--accent); box-shadow: 0 0 16px rgba(91,156,245,.14); }
 .cdy h5 { font-size: clamp(9px, 1vw, 12px); letter-spacing: .1em; color: var(--dim); display: flex; justify-content: space-between; gap: 4px; text-transform: uppercase; white-space: nowrap; overflow: hidden; }
 @media (max-width: 700px) { .cdy h5 { font-size: 10.5px; letter-spacing: .02em; } }
@@ -714,9 +714,9 @@ svg.map.plan .cell-t { font-size: 15px; stroke: rgba(0,0,0,.55); stroke-width: .
 .cmore { color: var(--dim); font-size: 11px; padding: 2px 7px; }
 .cheat { display: flex; gap: 2px; align-items: flex-end; height: 20px; margin-top: auto; }
 .cheat i { flex: 1; height: 6px; background: var(--line); border-radius: 1px; }
-.cheat i.l1 { height: 8px; background: rgba(91,156,245,.35); }
-.cheat i.l2 { height: 14px; background: rgba(91,156,245,.6); }
-.cheat i.l3 { height: 20px; background: var(--accent); box-shadow: 0 0 6px rgba(91,156,245,.5); }
+.cheat i.l1 { height: 8px; background: rgba(var(--acc-rgb),.35); }
+.cheat i.l2 { height: 14px; background: rgba(var(--acc-rgb),.6); }
+.cheat i.l3 { height: 20px; background: var(--accent); }
 .cal-month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; width: 100%; }
 .cmowk { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 11px; letter-spacing: .18em; padding: 2px 0; }
 .cmowk::before, .cmowk::after { content: ""; flex: 1; height: 1px; background: var(--line); }

@@ -266,3 +266,4 @@ html.fx-low .top h1 { text-shadow: none; } html.fx-low button { clip-path: none;
 .sv-wake { position: absolute; left: 0; right: 0; bottom: 3.2vh; text-align: center; z-index: 3; font-size: 11px; letter-spacing: .35em; color: #546a76; animation: svBlink 3s ease-in-out infinite; }
 html.fx-low #cpSaver { display: none !important; }
 @media (max-width: 700px) { .sv-box { margin: -110px 0 0 -45vw; width: 90vw; } .sv-radar { width: 90px; height: 90px; } }
+.cheat i.l3 { box-shadow: 0 0 6px rgba(var(--acc-rgb),.5); }
