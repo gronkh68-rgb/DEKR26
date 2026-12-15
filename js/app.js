@@ -322,9 +322,11 @@
     var fresh = t.chg && Date.now() - t.chgAt < 864e5;   // Vermerk 24 Stunden lang
     var arr = [];
     if (t.from) arr.push('<span class="badge">aus Halle ' + esc(t.from) + '</span>');
-    if (t.scope) arr.push('<span class="badge">' + esc(t.scope) + '</span>');
+    // Admin-Ansichtsfilter: nur den Lieferumfang-Tag "Komplett"/"Maschine" ausblenden, die KR selbst bleibt sichtbar
+    var scopeHidden = window.Auth && Auth.isAdmin && Auth.isAdmin() && ((t.scope === 'komplett' && localStorage.getItem('dekr26_hide_kompl') === '1') || (t.scope === 'Maschine' && localStorage.getItem('dekr26_hide_masch') === '1'));
+    if (t.scope && !scopeHidden) arr.push('<span class="badge">' + esc(t.scope) + '</span>');
     var cb = Countries.badge(t.country || (t.usa ? 'US' : '')); if (cb) arr.push(cb);
-    if (fresh) arr.push('<span class="badge chg" title="' + esc(t.chg) + ' – Verlauf anzeigen" data-hist="' + esc(t.id) + '">' + esc(t.chgK || 'geändert') + (t.scope ? ' · ' + esc(t.scope) : '') + (t.chgK === 'verschoben' && t.movedFrom ? ' von ' + esc(t.movedFrom) : '') + '</span>');
+    if (fresh) arr.push('<span class="badge chg" title="' + esc(t.chg) + ' – Verlauf anzeigen" data-hist="' + esc(t.id) + '">' + esc(t.chgK || 'geändert') + (t.scope && !scopeHidden ? ' · ' + esc(t.scope) : '') + (t.chgK === 'verschoben' && t.movedFrom ? ' von ' + esc(t.movedFrom) : '') + '</span>');
     // Kisten stehen bei den Karten (krCards) direkt am Stellplatz-Chip, hier nur dort zeigen, wo es keinen Chip gibt (z.B. Karten-Detail)
     if (!noKis && (t.k1 || t.k2 || t.k5 || t.kf)) arr.push('<span class="badge kis" title="Kisten">' + kistenBadgeText(t) + '</span>');
     if (openProb[t.kr]) arr.push('<span class="badge prob">Problem</span>');

@@ -373,18 +373,18 @@ window.Store = (function () {
     Object.keys(tasks).forEach(function (id) { if (tasks[id] && tasks[id].from !== '27') o[id] = tasks[id]; });
     return o;
   }
-  // Ansichtsfilter des Admins (nur Anzeige): Schrumpftunnel, Komplett, Maschine und/oder Halle 27 ausblenden
+  // Ansichtsfilter des Admins (nur Anzeige): Schrumpftunnel und/oder Halle 27 komplett ausblenden.
+  // Komplett/Maschine werden NICHT ausgeblendet, nur deren Lieferumfang-Tag (siehe app.js badges()).
   function viewTasks(tasks) {
-    var shr = false, h27 = false, kompl = false, masch = false;
+    var shr = false, h27 = false;
     try {
       shr = localStorage.getItem('dekr26_hide_shr') === '1'; h27 = localStorage.getItem('dekr26_hide_27') === '1';
-      kompl = localStorage.getItem('dekr26_hide_kompl') === '1'; masch = localStorage.getItem('dekr26_hide_masch') === '1';
     } catch (e) { return tasks; }
-    if ((!shr && !h27 && !kompl && !masch) || !(window.Auth && Auth.isAdmin && Auth.isAdmin())) return tasks;
+    if ((!shr && !h27) || !(window.Auth && Auth.isAdmin && Auth.isAdmin())) return tasks;
     var o = {};
     Object.keys(tasks).forEach(function (id) {
       var t = tasks[id];
-      if (t && ((shr && t.scope === 'Schrumpftunnel') || (kompl && t.scope === 'komplett') || (masch && t.scope === 'Maschine') || (h27 && t.from === '27'))) return;
+      if (t && ((shr && t.scope === 'Schrumpftunnel') || (h27 && t.from === '27'))) return;
       o[id] = t;
     });
     return o;
