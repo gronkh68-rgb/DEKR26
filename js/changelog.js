@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.77', d: '16.12.2026', items: [
+    'Admin: Neuer Bereich "Datenbereinigung" findet KR mit unbekannter Halle/Herkunft (z.B. alte Reste aus "Halle 35" von vor der heutigen Hallen-Logik) und kann sie einzeln oder alle auf einmal löschen.'
+  ] },
   { v: '2.76', d: '16.12.2026', items: [
     'MIPP-Import meldet jetzt auch KR, die nicht mehr in der Liste auftauchen (evtl. erledigt/storniert) – als Nachricht im Dashboard und per Push, damit alte Einträge nicht unbemerkt liegen bleiben. Manuell angelegte KR (z.B. Elektro) werden dabei nie gemeldet.'
   ] },

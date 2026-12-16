@@ -2135,6 +2135,42 @@
   Object.keys(HIDE_LS).forEach(function (id) {
     $(id).onchange = function () { try { localStorage.setItem(HIDE_LS[id], this.checked ? '1' : '0'); } catch (e) { /* ignorieren */ } Store.refresh(); };
   });
+  // Datenbereinigung: KR mit Halle/Herkunft, die es heute gar nicht (mehr) gibt (z.B. alte Reste vor der heutigen Hallen-Logik)
+  function orphanTasks() {
+    var ownIds = Halls.all.map(function (h) { return h.id; }), fromOk = [DELIVERED_HALL, HALL27];
+    var tasks = Store.get().tasksAll;
+    return Object.keys(tasks).map(function (id) { var t = tasks[id]; t.id = id; return t; })
+      .filter(function (t) { return t && t.kr && ((t.hall && ownIds.indexOf(t.hall) < 0) || (t.from && fromOk.indexOf(t.from) < 0)); })
+      .sort(function (a, b) { return (a.week + a.day) < (b.week + b.day) ? -1 : 1; });
+  }
+  function renderOrphans(list) {
+    var root = $('orphList');
+    if (!list) { root.innerHTML = ''; return; }
+    if (!list.length) { root.innerHTML = '<div class="empty">Keine verwaisten Einträge gefunden.</div>'; return; }
+    root.innerHTML = '<div class="empty">' + list.length + ' gefunden:</div><table class="imp"><tr><th>KR</th><th>Woche/Tag</th><th>Halle/Herkunft</th><th>Lieferumfang</th><th></th></tr>' +
+      list.map(function (t) {
+        return '<tr><td><b>' + esc(t.kr) + '</b></td><td>' + esc(dayText(t.week, t.day)) + '</td><td>' + esc(t.hall || t.from || '–') +
+          (t.pos ? ' ' + esc(t.pos) : '') + '</td><td>' + esc(t.scope || '–') + '</td><td><button type="button" class="btn-sm btn-warn" data-orphdel="' + esc(t.id) + '">Löschen</button></td></tr>';
+      }).join('') + '</table><div class="qr-add" style="margin-top:8px"><button type="button" class="btn-sm btn-warn" id="orphDelAll">Alle ' + list.length + ' löschen</button></div>';
+  }
+  var orphCache = [];
+  $('orphScan').onclick = function () { orphCache = orphanTasks(); renderOrphans(orphCache); };
+  $('orphList').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-orphdel]');
+    if (b) {
+      Store.batch([{ coll: 'tasks', id: b.dataset.orphdel, val: null }]).then(function () {
+        orphCache = orphCache.filter(function (t) { return t.id !== b.dataset.orphdel; });
+        renderOrphans(orphCache); toast('Gelöscht');
+      }).catch(function () { toast('Löschen fehlgeschlagen'); });
+      return;
+    }
+    if (e.target.id === 'orphDelAll') {
+      if (!orphCache.length || !confirm(orphCache.length + ' Einträge wirklich löschen?')) return;
+      Store.batch(orphCache.map(function (t) { return { coll: 'tasks', id: t.id, val: null }; })).then(function () {
+        orphCache = []; renderOrphans(orphCache); toast('Gelöscht');
+      }).catch(function () { toast('Löschen fehlgeschlagen'); });
+    }
+  });
   $('admOpen').onclick = function () { $('admModal').hidden = false; renderAdmin(); };
   $('admClose').onclick = function () { $('admModal').hidden = true; };
   // Komplette Daten als Datei herunterladen (Sicherung)
