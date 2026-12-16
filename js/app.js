@@ -2224,6 +2224,10 @@
       toast('Gespeichert');
     }).catch(function () { toast('Speichern fehlgeschlagen'); });
   };
+  $('xscsOpen').onclick = function (e) {
+    e.preventDefault();
+    window.open('https://scs.xendra.ai', 'xscsWin', 'width=1200,height=800,noopener');
+  };
   $('admOpen').onclick = function () { $('admModal').hidden = false; renderAdmin(); };
   $('admClose').onclick = function () { $('admModal').hidden = true; };
   // Komplette Daten als Datei herunterladen (Sicherung)

@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.83', d: '16.12.2026', items: [
+    '"XSCS öffnen" öffnet jetzt ein eigenes, kleineres Fenster (wie das MIPP-Lesezeichen-Fenster) statt eines normalen neuen Tabs.'
+  ] },
   { v: '2.82', d: '16.12.2026', items: [
     'Admin > Datei-Übertragung: Link "XSCS öffnen" (neuer Tab, reine Abkürzung ohne Automatik).'
   ] },
