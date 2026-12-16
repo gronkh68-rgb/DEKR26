@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.76', d: '16.12.2026', items: [
+    'MIPP-Import meldet jetzt auch KR, die nicht mehr in der Liste auftauchen (evtl. erledigt/storniert) – als Nachricht im Dashboard und per Push, damit alte Einträge nicht unbemerkt liegen bleiben. Manuell angelegte KR (z.B. Elektro) werden dabei nie gemeldet.'
+  ] },
   { v: '2.75', d: '14.12.2026', items: [
     'Admin: Ansicht-Filter "Komplett ausblenden" und "Maschine ausblenden" ergänzt (neben Schrumpftunnel/Halle-27) – wirkt nur auf die eigene Anzeige.',
     'Kisten (K1/K2/K5/Flach) stehen jetzt direkt am Stellplatz in der Liste statt separat im Kopf der KR-Karte.',

@@ -159,7 +159,9 @@
     }
     function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
     function plan(rows, tasks) {
-      var now = Date.now(), t0 = new Date(), today = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate()), ops = {}, st = { neu: 0, moved: 0, chg: 0, same: 0, past: 0, warn: 0 }, by = {}, lines = [];
+      var now = Date.now(), t0 = new Date(), today = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate()), ops = {}, st = { neu: 0, moved: 0, chg: 0, same: 0, past: 0, warn: 0, missing: 0 }, by = {}, lines = [];
+      // Für die Meldung "nicht mehr gefunden": welche KR/Wochen kamen in dieser MIPP-Liste überhaupt vor (auch wenn als Vergangenheit übersprungen)
+      var weeksSeen = {}, keysSeen = {};
       Object.keys(tasks).forEach(function (id) {
         var t = tasks[id];
         if (!t || !t.kr) return;
@@ -171,6 +173,7 @@
         if (!dm) return;
         var d = new Date(+dm[3], +dm[2] - 1, +dm[1]), wd = d.getDay(), day = wd >= 1 && wd <= 5 ? wd : 5, week = isoWeek(d);
         var kr = r[0], pos = r[3], scope = r[4], land = r[5], from = CFG.hall[r[2]] ? '' : r[2], usa = land === 'US', shr = scope === 'Schrumpftunnel';
+        weeksSeen[week] = 1; keysSeen[kr + (shr ? '~S' : '')] = 1;
         var hall = pos && !from ? CFG.hall[r[2]] || '' : '', ex = by[kr + (shr ? '~S' : '')], e = ex && ex[0] ? ex[0].t : null, how = 'neu', chg = '', movedFrom = '';
         // Mehrere Positionen (Komma-Liste in Spalte 7): vorherige Auswahl respektieren, sonst erste nehmen + Warnung setzen
         var cand = pos ? [pos].concat((r[6] || '').split(',').filter(function (p) { return p && p !== pos; })) : [], posAlt = null, posResolved = false;
@@ -227,6 +230,18 @@
         if (ex) ex.forEach(function (x) { if (x.id !== id) ops['tasks/' + x.id] = null; });
         ops['tasks/' + id] = t;
       });
+      // Nicht mehr gefunden: offene (nicht erledigte/abgeschlossene), von MIPP importierte KR (t.impAt gesetzt – manuell angelegte wie
+      // Elektro-Extra-KR haben kein impAt und werden nie gemeldet), deren Woche in dieser Liste vorkam, aber deren KR nicht mehr auftaucht.
+      var missLines = [];
+      Object.keys(tasks).forEach(function (id) {
+        var t = tasks[id];
+        if (!t || !t.kr || !t.impAt || t.closed || t.done) return;
+        if (!weeksSeen[t.week]) return;
+        var key = t.kr + (t.scope === 'Schrumpftunnel' ? '~S' : '');
+        if (keysSeen[key]) return;
+        missLines.push('KR ' + t.kr + (t.scope ? ' (' + t.scope + ')' : '') + ': ' + dayText(t.week, t.day) + (t.pos ? ', ' + label(t.hall, t.pos) : t.from ? ', aus Halle ' + t.from : ''));
+      });
+      st.missing = missLines.length;
       // Meldung im Dashboard-Nachrichtenstrom (Toast samt Ton), nur wenn sich wirklich etwas geändert hat, mit Details je KR; dazu Push über ntfy, falls eingerichtet
       if (st.neu + st.moved + st.chg + st.warn > 0) {
         var MAXL = 8, detail = lines.slice(0, MAXL).join(' · ') + (lines.length > MAXL ? ' · und ' + (lines.length - MAXL) + ' weitere' : '');
@@ -236,6 +251,16 @@
           try {
             fetch('https:' + '/' + '/ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic: CFG.ntfy, title: 'MIPP-Import', message: mtext, priority: 3, tags: ['package'] }) }).catch(function () { /* Push ist optional */ });
           } catch (e15) { /* ignorieren */ }
+        }
+      }
+      if (missLines.length) {
+        var MAXM = 8, mdetail = missLines.slice(0, MAXM).join(' · ') + (missLines.length > MAXM ? ' · und ' + (missLines.length - MAXM) + ' weitere' : '');
+        var mmtext = 'MIPP: ' + missLines.length + ' KR nicht mehr in der Liste gefunden (evtl. erledigt/storniert, bitte prüfen) · ' + mdetail;
+        ops['msgs/' + uid()] = { type: 'import', by: CFG.name || 'MIPP-Import', text: mmtext, t: now + 1 };
+        if (CFG.ntfy) {
+          try {
+            fetch('https:' + '/' + '/ntfy.sh/', { method: 'POST', body: JSON.stringify({ topic: CFG.ntfy, title: 'MIPP: KR nicht mehr gefunden', message: mmtext, priority: 3, tags: ['warning'] }) }).catch(function () { /* Push ist optional */ });
+          } catch (e16) { /* ignorieren */ }
         }
       }
       return { ops: ops, st: st };
@@ -343,7 +368,7 @@
             var res = pick(gatherDoc(fr.contentDocument));
             if (!res || res.out.length < 2) { done('✖ keine Liste gefunden (Seite offen und angemeldet?)'); return; }
             importDirect(res.out.slice(1).map(function (l) { return l.split(';'); })).then(function (p) {
-              done('✔ ' + p.st.neu + ' neu, ' + p.st.moved + ' verschoben, ' + p.st.chg + ' geändert' + (p.st.warn ? ', ' + p.st.warn + ' ⚠ mehrere Pos.' : ''));
+              done('✔ ' + p.st.neu + ' neu, ' + p.st.moved + ' verschoben, ' + p.st.chg + ' geändert' + (p.st.warn ? ', ' + p.st.warn + ' ⚠ mehrere Pos.' : '') + (p.st.missing ? ', ' + p.st.missing + ' ⚠ nicht mehr gefunden' : ''));
             }, function (er) { done('✖ ' + String((er && er.message) || er)); });
           } catch (e9) { done('✖ ' + String((e9 && e9.message) || e9)); }
         }
@@ -451,8 +476,8 @@
     if (CFG && starts.length && count) {
       importDirect(out.slice(1).map(function (l) { return l.split(';'); })).then(function (p) {
         var s2 = p.st;
-        if (HL) { result(true, s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert, ' + s2.same + ' unverändert, ' + s2.past + ' Vergangenes übersprungen' + (s2.warn ? ', ' + s2.warn + ' mit mehreren Positionen' : '') + (ord44 ? ', ' + ord44 + ' mit Auftrag 44... ausgeblendet' : '')); return; }
-        toast('✔ MIPP importiert: ' + s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert' + (s2.warn ? ', ' + s2.warn + ' ⚠ mehrere Positionen' : '') + (ord44 ? ', ' + ord44 + ' Auftrag 44... ausgeblendet' : '') + (s2.past ? ' (' + s2.past + ' Vergangenes übersprungen)' : '') + ' · v' + VER, false);
+        if (HL) { result(true, s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert, ' + s2.same + ' unverändert, ' + s2.past + ' Vergangenes übersprungen' + (s2.warn ? ', ' + s2.warn + ' mit mehreren Positionen' : '') + (s2.missing ? ', ' + s2.missing + ' nicht mehr gefunden' : '') + (ord44 ? ', ' + ord44 + ' mit Auftrag 44... ausgeblendet' : '')); return; }
+        toast('✔ MIPP importiert: ' + s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert' + (s2.warn ? ', ' + s2.warn + ' ⚠ mehrere Positionen' : '') + (s2.missing ? ', ' + s2.missing + ' ⚠ nicht mehr gefunden' : '') + (ord44 ? ', ' + ord44 + ' Auftrag 44... ausgeblendet' : '') + (s2.past ? ' (' + s2.past + ' Vergangenes übersprungen)' : '') + ' · v' + VER, false);
         try { startAuto(); } catch (e10) { toast('Auto-Import-Fenster Fehler: ' + String((e10 && e10.message) || e10), true); }
       }, function (er) { fallback(String((er && er.message) || er)); });
     } else fallback('');
