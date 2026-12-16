@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.82', d: '16.12.2026', items: [
+    'Admin > Datei-Übertragung: Link "XSCS öffnen" (neuer Tab, reine Abkürzung ohne Automatik).'
+  ] },
   { v: '2.81', d: '16.12.2026', items: [
     'Neu: Recorder-Lesezeichen (recorder.html) – universelles Werkzeug, das auf beliebigen Seiten aufzeichnet, was angeklickt/ausgefüllt wird. Grundlage für zukünftige Vollautomatik (z.B. SAP → XSCS ohne manuellen Zwischenschritt).'
   ] },
