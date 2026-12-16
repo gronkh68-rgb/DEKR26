@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.81', d: '16.12.2026', items: [
+    'Neu: Recorder-Lesezeichen (recorder.html) – universelles Werkzeug, das auf beliebigen Seiten aufzeichnet, was angeklickt/ausgefüllt wird. Grundlage für zukünftige Vollautomatik (z.B. SAP → XSCS ohne manuellen Zwischenschritt).'
+  ] },
   { v: '2.80', d: '16.12.2026', items: [
     'Neu: Datei-Übertragung zwischen 2 PCs ohne gemeinsames Netz (z.B. SAP-PC → XSCS-PC). Im Dashboard (Admin > Datei-Übertragung) eine Liste speichern, auf dem anderen PC per neuem XSCS-Lesezeichen (xscs.html) automatisch als Datei in das Datei-Feld der Zielseite einfügen lassen.'
   ] },
