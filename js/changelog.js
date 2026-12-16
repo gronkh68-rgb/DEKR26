@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.78', d: '16.12.2026', items: [
+    'MIPP-Lesezeichen warnt jetzt selbst, wenn es veraltet ist (Code vom Ziehen eingebacken, wird bei App-Updates nicht automatisch neu) – Meldung im Dashboard-Nachrichtenstrom und im Toast nach dem Import, mit Hinweis es auf der MIPP-Seite neu zu ziehen.'
+  ] },
   { v: '2.77', d: '16.12.2026', items: [
     'Admin: Neuer Bereich "Datenbereinigung" findet KR mit unbekannter Halle/Herkunft (z.B. alte Reste aus "Halle 35" von vor der heutigen Hallen-Logik) und kann sie einzeln oder alle auf einmal löschen.'
   ] },

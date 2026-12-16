@@ -265,6 +265,14 @@
       }
       return { ops: ops, st: st };
     }
+    // Das Lesezeichen enthält seinen Code fest eingebacken vom Zeitpunkt des Ziehens – ein Update der Seite ändert es nicht automatisch.
+    // Deshalb hier gegen die aktuell veröffentlichte Version prüfen und warnen, wenn es veraltet ist.
+    function checkVer() {
+      if (!CFG.base) return Promise.resolve('');
+      return fetch(CFG.base + 'version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { return (j && j.n && j.n !== VER) ? ('⚠ MIPP-Lesezeichen ist veraltet (v' + VER + ', aktuell v' + j.n + ') – bitte auf der Seite "MIPP" neu ziehen, sonst fehlen neue Funktionen.') : ''; })
+        .catch(function () { return ''; });
+    }
     function importDirect(rows) {
       var tok = '';
       return fetch('https:' + '/' + '/securetoken.googleapis.com/v1/token?key=' + encodeURIComponent(CFG.key), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(CFG.refresh) })
@@ -273,8 +281,12 @@
         .then(function (r) { if (!r.ok) throw new Error('Lesen HTTP ' + r.status); return r.json(); })
         .then(function (tasks) {
           var p = plan(rows, tasks || {});
-          if (!Object.keys(p.ops).length) return p;
-          return fetch(CFG.db + '/.json?auth=' + encodeURIComponent(tok), { method: 'PATCH', body: JSON.stringify(p.ops) }).then(function (r) { if (!r.ok) throw new Error('Schreiben HTTP ' + r.status); return p; });
+          return checkVer().then(function (verWarn) {
+            p.verWarn = verWarn;
+            if (verWarn) p.ops['msgs/' + uid()] = { type: 'import', by: CFG.name || 'MIPP-Import', text: verWarn, t: Date.now() + 2 };
+            if (!Object.keys(p.ops).length) return p;
+            return fetch(CFG.db + '/.json?auth=' + encodeURIComponent(tok), { method: 'PATCH', body: JSON.stringify(p.ops) }).then(function (r) { if (!r.ok) throw new Error('Schreiben HTTP ' + r.status); return p; });
+          });
         });
     }
     function pick(cs) {
@@ -368,7 +380,7 @@
             var res = pick(gatherDoc(fr.contentDocument));
             if (!res || res.out.length < 2) { done('✖ keine Liste gefunden (Seite offen und angemeldet?)'); return; }
             importDirect(res.out.slice(1).map(function (l) { return l.split(';'); })).then(function (p) {
-              done('✔ ' + p.st.neu + ' neu, ' + p.st.moved + ' verschoben, ' + p.st.chg + ' geändert' + (p.st.warn ? ', ' + p.st.warn + ' ⚠ mehrere Pos.' : '') + (p.st.missing ? ', ' + p.st.missing + ' ⚠ nicht mehr gefunden' : ''));
+              done('✔ ' + p.st.neu + ' neu, ' + p.st.moved + ' verschoben, ' + p.st.chg + ' geändert' + (p.st.warn ? ', ' + p.st.warn + ' ⚠ mehrere Pos.' : '') + (p.st.missing ? ', ' + p.st.missing + ' ⚠ nicht mehr gefunden' : '') + (p.verWarn ? ' · ' + p.verWarn : ''));
             }, function (er) { done('✖ ' + String((er && er.message) || er)); });
           } catch (e9) { done('✖ ' + String((e9 && e9.message) || e9)); }
         }
@@ -476,8 +488,8 @@
     if (CFG && starts.length && count) {
       importDirect(out.slice(1).map(function (l) { return l.split(';'); })).then(function (p) {
         var s2 = p.st;
-        if (HL) { result(true, s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert, ' + s2.same + ' unverändert, ' + s2.past + ' Vergangenes übersprungen' + (s2.warn ? ', ' + s2.warn + ' mit mehreren Positionen' : '') + (s2.missing ? ', ' + s2.missing + ' nicht mehr gefunden' : '') + (ord44 ? ', ' + ord44 + ' mit Auftrag 44... ausgeblendet' : '')); return; }
-        toast('✔ MIPP importiert: ' + s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert' + (s2.warn ? ', ' + s2.warn + ' ⚠ mehrere Positionen' : '') + (s2.missing ? ', ' + s2.missing + ' ⚠ nicht mehr gefunden' : '') + (ord44 ? ', ' + ord44 + ' Auftrag 44... ausgeblendet' : '') + (s2.past ? ' (' + s2.past + ' Vergangenes übersprungen)' : '') + ' · v' + VER, false);
+        if (HL) { result(true, s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert, ' + s2.same + ' unverändert, ' + s2.past + ' Vergangenes übersprungen' + (s2.warn ? ', ' + s2.warn + ' mit mehreren Positionen' : '') + (s2.missing ? ', ' + s2.missing + ' nicht mehr gefunden' : '') + (ord44 ? ', ' + ord44 + ' mit Auftrag 44... ausgeblendet' : '') + (p.verWarn ? ' · ' + p.verWarn : '')); return; }
+        toast('✔ MIPP importiert: ' + s2.neu + ' neu, ' + s2.moved + ' verschoben, ' + s2.chg + ' geändert' + (s2.warn ? ', ' + s2.warn + ' ⚠ mehrere Positionen' : '') + (s2.missing ? ', ' + s2.missing + ' ⚠ nicht mehr gefunden' : '') + (ord44 ? ', ' + ord44 + ' Auftrag 44... ausgeblendet' : '') + (s2.past ? ' (' + s2.past + ' Vergangenes übersprungen)' : '') + ' · v' + VER + (p.verWarn ? ' · ' + p.verWarn : ''), !!p.verWarn);
         try { startAuto(); } catch (e10) { toast('Auto-Import-Fenster Fehler: ' + String((e10 && e10.message) || e10), true); }
       }, function (er) { fallback(String((er && er.message) || er)); });
     } else fallback('');
@@ -503,7 +515,7 @@
   }
   var url = '', hlCode = '';
   function build(h27) {
-    var cfg = haveAuth ? { key: C.authApiKey, db: C.firebaseUrl, refresh: A.refresh, h27: h27, hall: hallMap, rev: hallRev, name: (window.Util && Util.getName && Util.getName()) || 'MIPP-Import', ntfy: C.ntfyTopic || '' } : null;
+    var cfg = haveAuth ? { key: C.authApiKey, db: C.firebaseUrl, refresh: A.refresh, h27: h27, hall: hallMap, rev: hallRev, name: (window.Util && Util.getName && Util.getName()) || 'MIPP-Import', ntfy: C.ntfyTopic || '', base: base } : null;
     var code = '(' + body.replace('__BASE__', base).replace('__VER__', ver).replace('__CFG__', function () { return JSON.stringify(cfg); }) + ')()';
     url = 'javascript:' + encodeURIComponent(code);
     hlCode = 'window.__dekrHeadless = true; ' + code;
