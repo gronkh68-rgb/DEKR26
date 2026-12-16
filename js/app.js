@@ -2171,6 +2171,50 @@
       }).catch(function () { toast('Löschen fehlgeschlagen'); });
     }
   });
+  // Vom MIPP-Import als "nicht mehr in der Liste" markierte KR (t.missingAt, siehe js/mipp.js) – zum Prüfen/Löschen, nicht automatisch entfernt
+  function missingTasks() {
+    var tasks = Store.get().tasksAll;
+    return Object.keys(tasks).map(function (id) { var t = tasks[id]; t.id = id; return t; })
+      .filter(function (t) { return t && t.kr && t.missingAt; })
+      .sort(function (a, b) { return b.missingAt - a.missingAt; });
+  }
+  function renderMissing(list) {
+    var root = $('missList');
+    if (!list) { root.innerHTML = ''; return; }
+    if (!list.length) { root.innerHTML = '<div class="empty">Keine gemeldeten KR.</div>'; return; }
+    root.innerHTML = '<div class="empty">' + list.length + ' gefunden:</div><table class="imp"><tr><th>KR</th><th>Woche/Tag</th><th>Halle/Herkunft</th><th>Lieferumfang</th><th></th></tr>' +
+      list.map(function (t) {
+        return '<tr><td><b>' + esc(t.kr) + '</b></td><td>' + esc(dayText(t.week, t.day)) + '</td><td>' + esc(t.pos ? Halls.label(t.hall, t.pos) : t.from ? 'aus Halle ' + t.from : '–') +
+          '</td><td>' + esc(t.scope || '–') + '</td><td><button type="button" class="btn-sm" data-missok="' + esc(t.id) + '" title="Meldung aufheben, KR bleibt">Ignorieren</button> <button type="button" class="btn-sm btn-warn" data-missdel="' + esc(t.id) + '">Löschen</button></td></tr>';
+      }).join('') + '</table><div class="qr-add" style="margin-top:8px"><button type="button" class="btn-sm btn-warn" id="missDelAll">Alle ' + list.length + ' löschen</button></div>';
+  }
+  var missCache = [];
+  $('missScan').onclick = function () { missCache = missingTasks(); renderMissing(missCache); };
+  $('missList').addEventListener('click', function (e) {
+    var del = e.target.closest('[data-missdel]'), ok = e.target.closest('[data-missok]');
+    if (del) {
+      Store.batch([{ coll: 'tasks', id: del.dataset.missdel, val: null }]).then(function () {
+        missCache = missCache.filter(function (t) { return t.id !== del.dataset.missdel; });
+        renderMissing(missCache); toast('Gelöscht');
+      }).catch(function () { toast('Löschen fehlgeschlagen'); });
+      return;
+    }
+    if (ok) {
+      var id = ok.dataset.missok, t = Object.assign({}, Store.get().tasksAll[id]);
+      delete t.missingAt;
+      Store.batch([{ coll: 'tasks', id: id, val: t }]).then(function () {
+        missCache = missCache.filter(function (x) { return x.id !== id; });
+        renderMissing(missCache); toast('Meldung aufgehoben');
+      }).catch(function () { toast('Fehlgeschlagen'); });
+      return;
+    }
+    if (e.target.id === 'missDelAll') {
+      if (!missCache.length || !confirm(missCache.length + ' Einträge wirklich löschen?')) return;
+      Store.batch(missCache.map(function (t) { return { coll: 'tasks', id: t.id, val: null }; })).then(function () {
+        missCache = []; renderMissing(missCache); toast('Gelöscht');
+      }).catch(function () { toast('Löschen fehlgeschlagen'); });
+    }
+  });
   $('admOpen').onclick = function () { $('admModal').hidden = false; renderAdmin(); };
   $('admClose').onclick = function () { $('admModal').hidden = true; };
   // Komplette Daten als Datei herunterladen (Sicherung)

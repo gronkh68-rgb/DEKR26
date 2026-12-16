@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.79', d: '16.12.2026', items: [
+    'Admin: Vom MIPP-Import als "nicht mehr gefunden" gemeldete KR stehen jetzt in einer eigenen Liste unter Datenbereinigung (getrennt von den verwaisten Hallen-Einträgen) – dort einzeln löschen oder die Meldung aufheben.'
+  ] },
   { v: '2.78', d: '16.12.2026', items: [
     'MIPP-Lesezeichen warnt jetzt selbst, wenn es veraltet ist (Code vom Ziehen eingebacken, wird bei App-Updates nicht automatisch neu) – Meldung im Dashboard-Nachrichtenstrom und im Toast nach dem Import, mit Hinweis es auf der MIPP-Seite neu zu ziehen.'
   ] },

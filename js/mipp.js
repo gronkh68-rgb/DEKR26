@@ -240,6 +240,8 @@
         var key = t.kr + (t.scope === 'Schrumpftunnel' ? '~S' : '');
         if (keysSeen[key]) return;
         missLines.push('KR ' + t.kr + (t.scope ? ' (' + t.scope + ')' : '') + ': ' + dayText(t.week, t.day) + (t.pos ? ', ' + label(t.hall, t.pos) : t.from ? ', aus Halle ' + t.from : ''));
+        // Markieren (nicht löschen), damit die KR im Dashboard unter "Nicht mehr gefunden" auffindbar ist
+        ops['tasks/' + id + '/missingAt'] = now;
       });
       st.missing = missLines.length;
       // Meldung im Dashboard-Nachrichtenstrom (Toast samt Ton), nur wenn sich wirklich etwas geändert hat, mit Details je KR; dazu Push über ntfy, falls eingerichtet
