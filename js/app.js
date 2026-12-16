@@ -2215,6 +2215,15 @@
       }).catch(function () { toast('Löschen fehlgeschlagen'); });
     }
   });
+  // Datei-Übertragung zwischen 2 PCs über getrennte Netze (z.B. SAP-PC -> DEUKRO -> XSCS-PC via Lesezeichen)
+  $('xscsSave').onclick = function () {
+    var t = $('xscsText').value;
+    if (!t.trim()) { toast('Nichts zum Speichern'); return; }
+    Store.setSetting('xscsTransfer', { text: t, at: Date.now(), by: Util.getName() || '' }).then(function () {
+      $('xscsInfo').textContent = 'Gespeichert ' + new Date().toLocaleTimeString();
+      toast('Gespeichert');
+    }).catch(function () { toast('Speichern fehlgeschlagen'); });
+  };
   $('admOpen').onclick = function () { $('admModal').hidden = false; renderAdmin(); };
   $('admClose').onclick = function () { $('admModal').hidden = true; };
   // Komplette Daten als Datei herunterladen (Sicherung)

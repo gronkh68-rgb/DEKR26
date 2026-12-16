@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://*.firebasedatabase.app https://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; worker-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="robots" content="noindex, nofollow">
+<title>DEUKRO26 · XSCS-Übertragung</title>
+<link rel="stylesheet" href="css/fonts.css?v=0">
+<link rel="stylesheet" href="css/style.css?v=0">
+<link rel="stylesheet" href="css/cyber.css?v=0" id="cpCss">
+<link rel="stylesheet" href="css/win98.css?v=0" id="w98Css" disabled>
+<script src="js/theme.js?v=0"></script>
+</head>
+<body>
+<div class="mobile" style="max-width:760px;margin:0 auto;padding:16px">
+  <h1>XSCS-Lesezeichen</h1>
+  <div class="card" style="padding:14px;display:grid;gap:10px">
+    <div><b>Was es macht:</b> Im Dashboard (Admin &gt; Datei-Übertragung) wird eine kopierte Liste gespeichert. Dieses Lesezeichen liest sie und fügt sie als Datei automatisch in das Datei-Feld der aktuellen Seite ein (z.B. die XSCS-Upload-Fläche) – wie ein manueller Datei-Upload. Danach selbst prüfen und absenden.</div>
+    <div class="empty" id="bmAuth"></div>
+    <div class="empty">Das Lesezeichen enthält deinen persönlichen Zugang. Nicht weitergeben: Jeder legt sein eigenes an (auf dieser Seite, angemeldet).</div>
+    <div class="empty">Stand dieses Lesezeichens: <b id="bmVer"></b>.</div>
+    <div><b>1. Lesezeichen anlegen</b> – diesen Knopf mit der Maus in die Lesezeichenleiste ziehen:</div>
+    <div><a id="bm" class="btn-main" style="display:inline-block;padding:10px 16px;text-decoration:none;cursor:grab" href="#">Liste in Datei-Feld einfügen</a></div>
+    <div class="empty">Geht Ziehen nicht (z. B. gesperrte Leiste): Neues Lesezeichen anlegen, als Adresse den Code unten einfügen.</div>
+    <div class="qr-add"><button type="button" class="btn-sm" id="copyBm">Code kopieren</button><span class="empty" id="copyInfo"></span></div>
+    <textarea id="bmCode" rows="4" readonly style="font-size:11px"></textarea>
+    <div><b>2. Benutzen:</b> Im Dashboard die Liste speichern (Admin &gt; Datei-Übertragung). Dann auf der Zielseite (z.B. XSCS) das Lesezeichen klicken – die Datei erscheint im Datei-Feld, als wäre sie ausgewählt worden. Danach prüfen und wie gewohnt absenden.</div>
+    <div><a href="index.html">← Zum Dashboard</a></div>
+  </div>
+</div>
+<script src="js/config.js?v=0"></script>
+<script src="js/halls.js?v=0"></script>
+<script src="js/core.js?v=0"></script>
+<script src="js/version.js?v=0"></script>
+<script src="js/xscs.js?v=0"></script>
+</body>
+</html>

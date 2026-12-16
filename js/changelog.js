@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.80', d: '16.12.2026', items: [
+    'Neu: Datei-Übertragung zwischen 2 PCs ohne gemeinsames Netz (z.B. SAP-PC → XSCS-PC). Im Dashboard (Admin > Datei-Übertragung) eine Liste speichern, auf dem anderen PC per neuem XSCS-Lesezeichen (xscs.html) automatisch als Datei in das Datei-Feld der Zielseite einfügen lassen.'
+  ] },
   { v: '2.79', d: '16.12.2026', items: [
     'Admin: Vom MIPP-Import als "nicht mehr gefunden" gemeldete KR stehen jetzt in einer eigenen Liste unter Datenbereinigung (getrennt von den verwaisten Hallen-Einträgen) – dort einzeln löschen oder die Meldung aufheben.'
   ] },
