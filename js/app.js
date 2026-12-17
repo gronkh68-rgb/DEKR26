@@ -2367,7 +2367,13 @@
   $('rail').addEventListener('click', function (e) {
     var b = e.target.closest('.r-it');
     if (!b) return;
-    if (b.dataset.r) { setMode(b.dataset.r); return; }
+    if (b.dataset.r) {
+      if (window.Win98 && Win98.active()) {   // 98-Design: eigenes Fenster öffnen/fokussieren statt Vollbild-Modus
+        Win98.openOrFocus(b.dataset.r === 'cal' ? 'calSec' : b.dataset.r === 'map' ? 'colMap' : 'colWeek');
+        return;
+      }
+      setMode(b.dataset.r); return;
+    }
     if (b.dataset.t) {                       // Komm-Bereiche: Brett zeigen + passenden Tab öffnen
       setMode('board');
       tab = b.dataset.t;

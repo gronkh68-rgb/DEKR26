@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.84', d: '17.12.2026', items: [
+    'Deukro-98-Design: Kalender ist jetzt auch ein eigenes Fenster (KALENDER.EXE) mit Desktop-Icon, statt nur über Vollbild-Umschaltung erreichbar – echte Mehrfenster-Desktop-Simulation.'
+  ] },
   { v: '2.83', d: '16.12.2026', items: [
     '"XSCS öffnen" öffnet jetzt ein eigenes, kleineres Fenster (wie das MIPP-Lesezeichen-Fenster) statt eines normalen neuen Tabs.'
   ] },

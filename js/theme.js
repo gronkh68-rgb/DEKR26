@@ -484,6 +484,7 @@
   window.Win98 = (function () {
     var DEFS = [
       { id: 'colWeek', sel: '#colWeek', title: 'KR / WOCHE.EXE' },
+      { id: 'calSec', sel: '#calSec', title: 'KALENDER.EXE' },
       { id: 'colMap', sel: '.col.map-wrap', title: 'KARTE.EXE' },
       { id: 'colMsgs', sel: '#colMsgs', title: 'NACHRICHTEN.EXE' }
     ];
@@ -633,7 +634,7 @@
     // aufgebauten Desktop kurz, Klick/Taste überspringt sofort ----
     function bootSequence() {
       var el = document.createElement('div'); el.id = 'w98Boot';
-      var lines = ['DEUKRO98 BIOS · KR-VERWALTUNG', 'Speichertest ... OK', 'Lade KR / WOCHE.EXE ...', 'Lade KARTE.EXE ...', 'Lade NACHRICHTEN.EXE ...', 'Starte Shell ...'];
+      var lines = ['DEUKRO98 BIOS · KR-VERWALTUNG', 'Speichertest ... OK', 'Lade KR / WOCHE.EXE ...', 'Lade KALENDER.EXE ...', 'Lade KARTE.EXE ...', 'Lade NACHRICHTEN.EXE ...', 'Starte Shell ...'];
       el.innerHTML = '<div class="w98-boot-lines"></div><div class="w98-boot-cur"></div>';
       document.body.appendChild(el);
       var box = el.querySelector('.w98-boot-lines'), i = 0, done = false;
@@ -723,6 +724,7 @@
       DEFS.forEach(function (def, i) {
         var el = document.querySelector(def.sel);
         if (!el) return;
+        el.hidden = false;   // z.B. Kalender ist außerhalb des 98-Designs per hidden-Attribut ausgeblendet
         el.classList.add('w98-win');
         var bar = document.createElement('div');
         bar.className = 'w98-bar';
@@ -756,10 +758,13 @@
       if (bootSequence._off) { bootSequence._off(); bootSequence._off = null; }
       closeCtx();
       if (wireDesktopContext._off) { wireDesktopContext._off(); wireDesktopContext._off = null; }
+      var appNode = document.querySelector('.app');
+      var modeCal = appNode && appNode.classList.contains('mode-cal');
       windows.forEach(function (win) {
         win.el.classList.remove('w98-win', 'hidden-win', 'active');
         ['left', 'top', 'width', 'height', 'zIndex'].forEach(function (k) { win.el.style[k] = ''; });
         delete win.el.dataset.maxed; delete win.el.dataset.pl; delete win.el.dataset.pt; delete win.el.dataset.pw; delete win.el.dataset.ph;
+        if (win.def.id === 'calSec') win.el.hidden = !modeCal;   // außerhalb des 98-Designs gilt wieder die normale Ansicht-Umschaltung
         if (win.bar.parentNode) win.bar.parentNode.removeChild(win.bar);
         if (win.resize.parentNode) win.resize.parentNode.removeChild(win.resize);
       });
@@ -770,6 +775,14 @@
       var icons = document.getElementById('w98Icons'); if (icons) icons.remove();
       built = false;
     }
-    return { setActive: function (on) { if (on) build(); else teardown(); } };
+    function openOrFocus(id) {
+      var win = findWin(id); if (!win) return;
+      if (win.state === 'open') bringFront(win); else openWin(win);
+    }
+    return {
+      setActive: function (on) { if (on) build(); else teardown(); },
+      active: function () { return built; },
+      openOrFocus: openOrFocus
+    };
   })();
 })();
