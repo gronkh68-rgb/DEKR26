@@ -5,7 +5,7 @@
   // Läuft im Tab von MIPP, liest die Liste, macht das Kurzformat daraus und zeigt es in einem neuen Fenster zum Kopieren.
   // Es gibt keine Verbindung zum Dashboard. Das Programm darf keine Zeilenkommentare und keine Doppel-Schrägstriche enthalten (sie werden beim Erzeugen entfernt).
   var SRC = function () {
-    var VER = '__VER__', CFG = __CFG__, OWN = ['6', '7'], FROM = CFG && !CFG.h27 ? ['3'] : ['3', '27'], w = null, HL = !!window.__dekrHeadless, tried = HL;
+    var VER = '__VER__', HASH = '__HASH__', CFG = __CFG__, OWN = ['6', '7'], FROM = CFG && !CFG.h27 ? ['3'] : ['3', '27'], w = null, HL = !!window.__dekrHeadless, tried = HL;
     function result(ok, txt) { window.__dekrResult = (ok ? 'OK ' : 'FEHLER ') + txt; }
     var sel = String(window.getSelection ? getSelection() : ''), cands = [];
     function split(t, arr) { String(t).split(/\r?\n|\t/).forEach(function (x) { x = x.trim(); if (x) arr.push(x); }); }
@@ -270,9 +270,9 @@
     // Das Lesezeichen enthält seinen Code fest eingebacken vom Zeitpunkt des Ziehens – ein Update der Seite ändert es nicht automatisch.
     // Deshalb hier gegen die aktuell veröffentlichte Version prüfen und warnen, wenn es veraltet ist.
     function checkVer() {
-      if (!CFG.base) return Promise.resolve('');
+      if (!CFG.base || !HASH) return Promise.resolve('');
       return fetch(CFG.base + 'version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (j) { return (j && j.n && j.n !== VER) ? ('⚠ MIPP-Lesezeichen ist veraltet (v' + VER + ', aktuell v' + j.n + ') – bitte auf der Seite "MIPP" neu ziehen, sonst fehlen neue Funktionen.') : ''; })
+        .then(function (j) { return (j && j.mippH && j.mippH !== HASH) ? ('⚠ MIPP-Lesezeichen ist veraltet – bitte auf der Seite "MIPP" neu ziehen, sonst fehlen neue Funktionen.') : ''; })
         .catch(function () { return ''; });
     }
     function importDirect(rows) {
@@ -515,10 +515,10 @@
     return Auth.token().then(function (t) { return fetch(C.firebaseUrl + '/qrs/' + encodeURIComponent(id) + '/perms.json?auth=' + encodeURIComponent(t)); })
       .then(function (r) { return r.ok ? r.json() : null; }).then(function (p) { return !!(p && p.hall27); }).catch(function () { return false; });
   }
-  var url = '', hlCode = '';
+  var url = '', hlCode = '', mippH = '';
   function build(h27) {
     var cfg = haveAuth ? { key: C.authApiKey, db: C.firebaseUrl, refresh: A.refresh, h27: h27, hall: hallMap, rev: hallRev, name: (window.Util && Util.getName && Util.getName()) || 'MIPP-Import', ntfy: C.ntfyTopic || '', base: base } : null;
-    var code = '(' + body.replace('__BASE__', base).replace('__VER__', ver).replace('__CFG__', function () { return JSON.stringify(cfg); }) + ')()';
+    var code = '(' + body.replace('__BASE__', base).replace('__VER__', ver).replace('__HASH__', mippH).replace('__CFG__', function () { return JSON.stringify(cfg); }) + ')()';
     url = 'javascript:' + encodeURIComponent(code);
     hlCode = 'window.__dekrHeadless = true; ' + code;
     document.getElementById('bm').setAttribute('href', url);
@@ -529,8 +529,11 @@
       ? 'Zugang enthalten' + (A.admin ? ' (Admin: besonders gut aufbewahren)' : '') + (h27 ? ', Halle 27 sichtbar' : '') + '. Klick im MIPP-Tab importiert direkt.'
       : 'Kein Zugang gefunden: Ohne Anmeldung kopiert das Lesezeichen nur. Öffne diese Seite in dem Browser, in dem du im Dashboard angemeldet bist.';
   }
-  build(false);
-  perm27().then(function (h) { if (h) build(true); });
+  // mippH kommt aus version.json und ändert sich nur, wenn diese Datei (js/mipp.js) sich wirklich ändert –
+  // so warnt das Lesezeichen nur bei echten Lesezeichen-Updates veraltet, nicht bei jedem App-Update.
+  fetch(base + 'version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (j) { mippH = (j && j.mippH) || ''; }).catch(function () { /* ohne Hash keine Warnung, nicht blockierend */ })
+    .then(function () { build(false); perm27().then(function (h) { if (h) build(true); }); });
   var ec = document.getElementById('copyExt');
   if (ec) ec.onclick = function () {
     var info = document.getElementById('extInfo'), t = document.getElementById('extCode').value;

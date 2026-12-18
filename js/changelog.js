@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.85', d: '18.12.2026', items: [
+    'MIPP-Lesezeichen: "veraltet"-Warnung erscheint jetzt nur noch, wenn sich wirklich etwas am Lesezeichen-Code geändert hat – nicht mehr bei jedem allgemeinen App-Update.'
+  ] },
   { v: '2.84', d: '17.12.2026', items: [
     'Deukro-98-Design: Kalender ist jetzt auch ein eigenes Fenster (KALENDER.EXE) mit Desktop-Icon, statt nur über Vollbild-Umschaltung erreichbar – echte Mehrfenster-Desktop-Simulation.'
   ] },
