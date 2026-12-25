@@ -812,3 +812,6 @@ svg.map text.cell-k { fill: #a9b6c4; pointer-events: none; }
 .cal-scroll > .cal-week .cdy { height: 100%; min-height: 0; }
 /* [hidden] muss immer gewinnen (Display-Vorgaben der Raster/Klassen sonst stärker) */
 .cal-week[hidden], .cal-month[hidden] { display: none !important; }
+
+/* Befehlszeile des Terminal-Designs (js/term.js): außerhalb davon immer unsichtbar, Aussehen in css/term.css */
+#term[hidden], #termRain[hidden] { display: none !important; }

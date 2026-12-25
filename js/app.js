@@ -1329,20 +1329,20 @@
     if (b.dataset.act === 'del') {
       if (!confirm('KR ' + t.kr + ' / ' + t.pos + ' löschen?')) return;
       p = Store.removeTask(b.dataset.id);
-    } else if (b.dataset.act === 'close') {
-      // „Abgeschlossen" setzen nur wir am Dashboard (nicht am Handy)
-      var who = Util.getName() || 'Deufol';
-      p = Store.updateTask(b.dataset.id, { done: true, doneAt: t.doneAt || Date.now(), doneBy: t.doneBy || who, closed: true, closedAt: Date.now(), closedBy: who });
-    } else if (b.dataset.act === 'reopen') {
-      p = Store.updateTask(b.dataset.id, { closed: null, closedAt: null, closedBy: null });
     } else if (b.dataset.act === 'pos') {
       p = Store.updateTask(b.dataset.id, { pos: b.dataset.pos, posResolved: true, posAlt: null });
-    } else {
-      var nd = !t.done;
-      p = Store.updateTask(b.dataset.id, { done: nd, doneAt: nd ? Date.now() : null, doneBy: nd ? (Util.getName() || 'Deufol') : null });
-    }
+    } else p = setTaskStatus(b.dataset.id, b.dataset.act === 'toggle' ? (t.done ? 'notready' : 'ready') : b.dataset.act);
     p.catch(function () { toast('Speichern fehlgeschlagen'); });
   };
+  // Status einer KR setzen: 'ready' | 'notready' | 'close' | 'reopen' (Knöpfe im Detail-Feld und Befehlszeile im Terminal-Design)
+  function setTaskStatus(id, act) {
+    var t = Store.get().tasks[id], who = Util.getName() || 'Deufol';
+    // „Abgeschlossen" setzen nur wir am Dashboard (nicht am Handy)
+    if (act === 'close') return Store.updateTask(id, { done: true, doneAt: t.doneAt || Date.now(), doneBy: t.doneBy || who, closed: true, closedAt: Date.now(), closedBy: who });
+    if (act === 'reopen') return Store.updateTask(id, { closed: null, closedAt: null, closedBy: null });
+    var nd = act === 'ready';
+    return Store.updateTask(id, { done: nd, doneAt: nd ? Date.now() : null, doneBy: nd ? who : null });
+  }
 
   // ---------- Import (Kopieren und Einfügen) ----------
   // Nur die gewählten Spalten werden verarbeitet; alles andere wird verworfen und nie gespeichert.
@@ -2562,6 +2562,27 @@
     syncRail();
   }
   // ================= Ende Rail/Kalender =================
+
+  // Schnittstelle für die Befehlszeile im Terminal-Design (js/term.js)
+  window.Dash = {
+    can: function (p) { return allowed(Store.get(), p); },
+    week: function () { return viewWeek; },
+    setWeek: function (w) { viewWeek = w; sel = null; allMode = false; weekLabel(); render(Store.get()); },
+    hall: function () { return Halls.all[hallIdx]; },
+    setHall: function (id) { hallIdx = Math.max(0, Halls.all.findIndex(function (h) { return h.id === id; })); sel = null; render(Store.get()); },
+    // Eintrag in Liste und Karte markieren: springt in seine Woche und Halle und klappt den Tag auf
+    select: function (id) {
+      var t = Store.get().tasks[id];
+      if (!t) return;
+      viewWeek = t.week; allMode = false; weekLabel();
+      dayPrefs.open[dayKey(t.day)] = 1; dayPrefs.hidden[t.day] = 0; saveDayPrefs();
+      if (t.pos) { hallIdx = Math.max(0, Halls.all.findIndex(function (h) { return h.id === t.hall; })); sel = { hall: t.hall, pos: t.pos }; } else sel = { id: id };
+      render(Store.get());
+    },
+    search: function (q) { setMode('board'); allMode = !!q; krFilter = $('krFilter').value = q; sel = null; render(Store.get()); },
+    setStatus: setTaskStatus,
+    mode: setMode
+  };
 
   Store.subscribe(pruneOld);
 

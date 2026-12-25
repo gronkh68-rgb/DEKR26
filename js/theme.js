@@ -1,8 +1,8 @@
 // Designs: Cyberpunk und schlicht. Umschalter (Auswahl im Browser gespeichert) und Klick-Effekt
 (function () {
   'use strict';
-  var link = document.getElementById('cpCss'), w98link = document.getElementById('w98Css');
-  var THEMES = ['cp', '98', 'plain'], NAMES = { cp: 'Design: Cyber', '98': 'Design: 98', plain: 'Design: Schlicht' };
+  var link = document.getElementById('cpCss'), w98link = document.getElementById('w98Css'), termLink = document.getElementById('termCss');
+  var THEMES = ['cp', '98', 'term', 'plain'], NAMES = { cp: 'Design: Cyber', '98': 'Design: 98', term: 'Design: Terminal', plain: 'Design: Schlicht' };
   var KEY = 'dekr-theme';
   function flag(k) { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } }
   function setFlag(k, v) { try { localStorage.setItem(k, v ? '1' : '0'); } catch (e) { /* nur für diese Sitzung */ } }
@@ -32,6 +32,7 @@
   function apply(t) {
     if (link) link.disabled = (t !== 'cp');
     if (w98link) w98link.disabled = (t !== '98');
+    if (termLink) termLink.disabled = (t !== 'term');
     document.documentElement.setAttribute('data-theme', t);
     applyColors(t);
     document.documentElement.classList.toggle('fx-low', !!flag('dekr-fxlow'));
@@ -41,6 +42,7 @@
     var pn = document.getElementById('cpColorPanel');
     if (pn && t === 'plain') pn.hidden = true;
     if (window.Win98) Win98.setActive(t === '98');
+    document.dispatchEvent(new Event('dekr-theme'));   // js/term.js zeigt oder versteckt die Befehlszeile
   }
   apply(get());
   document.addEventListener('DOMContentLoaded', function () {
@@ -51,11 +53,12 @@
     b.title = 'Design umschalten';
     function label() { b.textContent = NAMES[get()]; }
     label();
-    b.onclick = function () {
-      var t = THEMES[(THEMES.indexOf(get()) + 1) % THEMES.length];
+    function set(t) {
       try { localStorage.setItem(KEY, t); } catch (e) { /* ohne Speicher nur für diese Sitzung */ }
       apply(t); label();
-    };
+    }
+    b.onclick = function () { set(THEMES[(THEMES.indexOf(get()) + 1) % THEMES.length]); };
+    window.DekrTheme = { set: set, get: get };
     host.appendChild(b);
     // Farb-Auswahl (bei Cyber und 98 sichtbar, je mit eigener Vorlagenliste)
     var cb = document.createElement('button');
@@ -101,7 +104,7 @@
     if (window.Win98) Win98.setActive(get() === '98');
   });
   document.addEventListener('pointerdown', function (e) {
-    if (get() === 'plain') return;
+    if (get() === 'plain' || get() === 'term') return;
     var el = e.target.closest ? e.target.closest('button') : null;
     if (!el || el.disabled) return;
     var r = el.getBoundingClientRect();

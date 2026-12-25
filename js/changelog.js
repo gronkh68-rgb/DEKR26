@@ -1,5 +1,8 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.87', d: '25.12.2026', items: [
+    'Neues Design „Terminal“: grün auf schwarz mit Befehlszeile am PC. „hilfe“ zeigt alle Befehle, Tab ergänzt, Pfeil hoch holt alte Befehle. Knöpfe und Rechte bleiben wie bisher; am Handy gibt es nur den Look.'
+  ] },
   { v: '2.86', d: '25.12.2026', items: [
     'Deukro 98: Patchnotes, Import, Accounts, Profil und Hinweise liegen jetzt immer über den Fenstern (vorher verdeckte sie z.B. die Karte). Die Versionsanzeige sitzt über der Taskleiste, das Kalender-Fenster bleibt beim Wechsel zu Nachrichten offen.',
     'Status-QR: Bestätigungen erscheinen auch dann als Nachricht, wenn beim Scannen kein Dashboard offen war. Codes ohne KR melden nicht mehr „Bestätigt“.',
