@@ -55,40 +55,45 @@ window.StatusQr = (function () {
     return next();
   }
 
-  // Ein offenes Dashboard merkt sich den letzten bekannten Bestätigungsstand und meldet jede neue
-  // Bestätigung der jeweils aktuellen Generation als Nachricht (Feed/Ton). Beim ersten Durchlauf nach
-  // dem Laden werden vorhandene Bestätigungen nicht nachträglich gemeldet.
-  // Ob eine Bestätigung schon gemeldet wurde, steht dauerhaft am Eintrag selbst (q.notified = "gen@at") –
-  // NICHT an der Existenz der zugehörigen Nachricht in state.msgs, die nach 14 Tagen aufgeräumt wird
-  // (sonst hält das System eine längst bestätigte, aber aufgeräumte Meldung für neu und meldet erneut).
-  // Zusätzlich: eine bestätigte Zuweisung wird automatisch zurückgesetzt (siehe clear()), der Code ist
-  // dann sofort wieder frei für die nächste KR, ohne dass jemand von Hand "Neu zuweisen" drücken muss.
+  // Jede Bestätigung der aktuellen Generation wird genau einmal als Nachricht gemeldet (Feed/Ton), auch wenn beim
+  // Scannen kein Dashboard offen war. Reihenfolge: Nachricht schreiben, dann als gemeldet vermerken, erst dann die
+  // Zuweisung zurücksetzen (siehe clear()) – sonst wäre die KR-Nummer weg, bevor sie jemand gesehen hat.
+  // Ob schon gemeldet wurde, steht dauerhaft am Eintrag selbst (q.notified = "gen@at"), denn Nachrichten werden nach
+  // 14 Tagen aufgeräumt. Die feste Nachrichten-ID verhindert Doppelte, wenn mehrere Geräte gleichzeitig melden.
   // Das Zurücksetzen braucht Admin-Rechte (siehe firebase-rules.json) – klappt zuverlässig, solange
   // irgendein Dashboard mit Admin-Anmeldung offen ist; andere Geräte dürfen es versuchen, schadet nicht.
-  var seen = null, clearing = {};
+  var MAX_AGE = 14 * 864e5, RETRY = 30000;
+  var handled = {};
+  function report(state, id, t, c, mark) {
+    var msgId = 'sqr_' + id + '_' + t.gen, at = Math.min(+c.at || Date.now(), Date.now());
+    if (t.notified === mark || t.kr === '–') return Promise.resolve();
+    var known = (state.msgs || {})[msgId] || Date.now() - at > MAX_AGE;
+    var written = known ? Promise.resolve() : Store.setMsg(msgId, {
+      type: 'sqr', kr: t.kr, sqrId: id, sqrGen: t.gen, by: c.by || 'Status-QR', t: at,
+      text: 'KR ' + t.kr + ' bestätigt' + (c.by ? ' von ' + c.by : '') + ' (Status-QR)'
+    });
+    return written.then(function () {
+      return Store.updateSqr(id, { notified: mark }).catch(function () { /* die feste Nachrichten-ID verhindert Doppelte */ });
+    });
+  }
   function watch(state) {
-    var sq = state.sqr || {}, first = !seen;
-    seen = seen || {};
+    var sq = state.sqr || {};
     Object.keys(sq).forEach(function (id) {
       var t = sq[id], c = current(t);
       if (!t || !c) return;
       var mark = t.gen + '@' + c.at;
-      if (seen[id] !== mark) {
-        seen[id] = mark;
-        if (t.notified !== mark) {
-          Store.updateSqr(id, { notified: mark }).catch(function () { /* nächster Durchlauf versucht es erneut */ });
-          if (!first) {
-            Store.addMsg({
-              type: 'sqr', kr: t.kr, sqrId: id, sqrGen: t.gen, by: c.by || 'Status-QR',
-              text: 'KR ' + t.kr + ' bestätigt' + (c.by ? ' von ' + c.by : '') + ' (Status-QR)'
-            }).catch(function () { /* nächster Durchlauf versucht es erneut */ });
-          }
-        }
-      }
-      if (t.kr !== '–' && clearing[id] !== mark) {
-        clearing[id] = mark;
-        clear(state, id, '').catch(function () { /* nur ein Dashboard mit Admin-Rechten kann das wirklich schreiben */ });
-      }
+      if (handled[id] === mark) return;
+      handled[id] = mark;
+      report(state, id, t, c, mark).then(function () {
+        if (t.kr === '–') return null;
+        // Inzwischen von Hand neu zugewiesen? Dann nicht überschreiben.
+        var now = (Store.get().sqr || {})[id];
+        if (!now || now.gen !== t.gen) return null;
+        return clear(Store.get(), id, '').catch(function () { /* nur ein Dashboard mit Admin-Rechten kann das wirklich schreiben */ });
+      }, function () {
+        // Nachricht nicht gespeichert (z.B. offline): nicht zurücksetzen, später erneut versuchen
+        setTimeout(function () { if (handled[id] === mark) delete handled[id]; watch(Store.get()); }, RETRY);
+      });
     });
   }
 

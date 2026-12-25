@@ -1,5 +1,16 @@
 // Patchnotes: was sich je Version geändert hat. Neueste zuerst. Wird im Versions-Fenster (js/update.js) angezeigt.
 window.DEKR_CHANGELOG = [
+  { v: '2.87', d: '25.12.2026', items: [
+    'Neues Design „Terminal“: grün auf schwarz mit Befehlszeile am PC. „hilfe“ zeigt alle Befehle, Tab ergänzt, Pfeil hoch holt alte Befehle. Knöpfe und Rechte bleiben wie bisher; am Handy gibt es nur den Look.'
+  ] },
+  { v: '2.86', d: '25.12.2026', items: [
+    'Deukro 98: Patchnotes, Import, Accounts, Profil und Hinweise liegen jetzt immer über den Fenstern (vorher verdeckte sie z.B. die Karte). Die Versionsanzeige sitzt über der Taskleiste, das Kalender-Fenster bleibt beim Wechsel zu Nachrichten offen.',
+    'Status-QR: Bestätigungen erscheinen auch dann als Nachricht, wenn beim Scannen kein Dashboard offen war. Codes ohne KR melden nicht mehr „Bestätigt“.',
+    'Datenbank-Regeln: Schreibfehler korrigiert, durch den Firebase die Regeldatei abgelehnt hat.',
+    'Kalender: zeigt die richtige Halle (7 oder 6), in der Monatsansicht blättern die Pfeile monatsweise, und ein Klick auf eine KR öffnet sie dauerhaft gefiltert unter „Alle KR“.',
+    'Handy: Eine KR, die nicht in der Liste steht, wird erst nach Rückfrage angelegt.',
+    '„+ KR“ prüft jetzt auch die Spaltennummer. „Accounts“ und „Admin“ in der linken Leiste sieht nur noch der Admin.'
+  ] },
   { v: '2.85', d: '18.12.2026', items: [
     'MIPP-Lesezeichen: "veraltet"-Warnung erscheint jetzt nur noch, wenn sich wirklich etwas am Lesezeichen-Code geändert hat – nicht mehr bei jedem allgemeinen App-Update.'
   ] },

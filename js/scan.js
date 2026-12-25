@@ -664,6 +664,8 @@
   function setStatus(isDone) {
     var kr = needKr();
     if (!kr) return;
+    // Tippfehler abfangen: eine unbekannte KR nur nach Rückfrage anlegen
+    if (isDone && !tasksOf(kr).length && !confirm('KR ' + kr + ' steht nicht in der Liste. Trotzdem anlegen und als bereit melden?')) { $('kr').focus(); return; }
     var m = markKr(kr, isDone);
     if (m.blocked) { toast('KR ' + kr + ' ist bereits abgeschlossen.', true); return; }
     busy(true);

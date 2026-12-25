@@ -115,6 +115,9 @@ Cyber-Extras: Kreismenü auf der Karte (Rechtsklick oder langes Tippen), Scanner
 bei der Anmeldung, entschlüsselnde Überschriften, Bedien-Töne (im Ton-Fenster), Linseneffekt und „Weniger Effekte“ (im Farben-Fenster), Farbvorlagen Off-Rot und Eierschale.
 Dateien: `css/cyber.css`, `js/theme.js`.
 
+**Terminal** (`css/term.css`, `js/term.js`): grünes Terminal mit Befehlszeile am Dashboard (ab 951 px Breite), z.B. `kr 81002`, `bereit 81001`, `plan 77001 7 42 B di`, `hilfe`.
+Es gelten dieselben Rechte wie bei den Knöpfen; einen Löschbefehl gibt es absichtlich nicht. `js/term.js` greift über `window.Dash` (`js/app.js`) und `window.DekrTheme` (`js/theme.js`) auf die Seite zu.
+
 ## Version und Updates
 
 Die Versionsnummer (`n` in `js/version.js`, von Hand erhöhen) steht unten rechts als „v2.1 · Build“ und im Profil. Nach jedem Veröffentlichen `scripts/stamp.sh` ausführen

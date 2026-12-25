@@ -18,7 +18,14 @@
     $('week').style.color = viewWeek === WEEK ? '' : 'var(--accent)';
   }
   weekLabel();
-  function moveWeek(n) { viewWeek = Util.addWeeks(viewWeek, n); sel = null; weekLabel(); render(Store.get()); }
+  function moveWeek(n) {
+    if (calMonthActive()) {   // Monatsansicht: monatsweise blättern (auf die Woche des ersten Montags im Zielmonat)
+      var m = Util.mondayOf(viewWeek), first = new Date(m.getFullYear(), m.getMonth() + n, 1);
+      first.setDate(1 + (8 - first.getDay()) % 7);
+      viewWeek = Util.isoWeek(first);
+    } else viewWeek = Util.addWeeks(viewWeek, n);
+    sel = null; weekLabel(); render(Store.get());
+  }
   function jumpToday() { if (viewWeek === WEEK) return; viewWeek = WEEK; sel = null; weekLabel(); render(Store.get()); }
   $('weekPrev').onclick = function () { moveWeek(-1); };
   $('weekNext').onclick = function () { moveWeek(1); };
@@ -132,6 +139,10 @@
     var hallId = (pp && pp.hall && Halls.byShort(pp.hall)) || hall0;
     if (pp && !Halls.hasRow(hallId, pp.pos.charAt(0))) {
       toast('Buchstabe ' + pp.pos.charAt(0) + ' gibt es in ' + Halls.get(hallId).name + ' nicht (vorhanden: ' + Halls.rowLetters(hallId).split('').join(' ') + ')');
+      return;
+    }
+    if (pp && !Halls.hasCol(hallId, +pp.pos.slice(1))) {
+      toast('Nummer ' + pp.pos.slice(1) + ' gibt es in ' + Halls.get(hallId).name + ' nicht (1 bis ' + Halls.colCount(hallId) + ')');
       return;
     }
     var scope = $('pScope').value || null;
@@ -1318,20 +1329,20 @@
     if (b.dataset.act === 'del') {
       if (!confirm('KR ' + t.kr + ' / ' + t.pos + ' löschen?')) return;
       p = Store.removeTask(b.dataset.id);
-    } else if (b.dataset.act === 'close') {
-      // „Abgeschlossen" setzen nur wir am Dashboard (nicht am Handy)
-      var who = Util.getName() || 'Deufol';
-      p = Store.updateTask(b.dataset.id, { done: true, doneAt: t.doneAt || Date.now(), doneBy: t.doneBy || who, closed: true, closedAt: Date.now(), closedBy: who });
-    } else if (b.dataset.act === 'reopen') {
-      p = Store.updateTask(b.dataset.id, { closed: null, closedAt: null, closedBy: null });
     } else if (b.dataset.act === 'pos') {
       p = Store.updateTask(b.dataset.id, { pos: b.dataset.pos, posResolved: true, posAlt: null });
-    } else {
-      var nd = !t.done;
-      p = Store.updateTask(b.dataset.id, { done: nd, doneAt: nd ? Date.now() : null, doneBy: nd ? (Util.getName() || 'Deufol') : null });
-    }
+    } else p = setTaskStatus(b.dataset.id, b.dataset.act === 'toggle' ? (t.done ? 'notready' : 'ready') : b.dataset.act);
     p.catch(function () { toast('Speichern fehlgeschlagen'); });
   };
+  // Status einer KR setzen: 'ready' | 'notready' | 'close' | 'reopen' (Knöpfe im Detail-Feld und Befehlszeile im Terminal-Design)
+  function setTaskStatus(id, act) {
+    var t = Store.get().tasks[id], who = Util.getName() || 'Deufol';
+    // „Abgeschlossen" setzen nur wir am Dashboard (nicht am Handy)
+    if (act === 'close') return Store.updateTask(id, { done: true, doneAt: t.doneAt || Date.now(), doneBy: t.doneBy || who, closed: true, closedAt: Date.now(), closedBy: who });
+    if (act === 'reopen') return Store.updateTask(id, { closed: null, closedAt: null, closedBy: null });
+    var nd = act === 'ready';
+    return Store.updateTask(id, { done: nd, doneAt: nd ? Date.now() : null, doneBy: nd ? who : null });
+  }
 
   // ---------- Import (Kopieren und Einfügen) ----------
   // Nur die gewählten Spalten werden verarbeitet; alles andere wird verworfen und nie gespeichert.
@@ -2351,7 +2362,7 @@
     var app = appEl();
     app.classList.toggle('mode-cal', m === 'cal');
     app.classList.toggle('mode-map', m === 'map');
-    $('calSec').hidden = m !== 'cal';
+    $('calSec').hidden = m !== 'cal' && !(window.Win98 && Win98.active());   // im 98-Design ist der Kalender ein eigenes Fenster
     try { localStorage.setItem(MODE_KEY, m); } catch (e) { /* ignorieren */ }
     Array.prototype.forEach.call(document.querySelectorAll('.r-it[data-r]'), function (b) {
       b.classList.toggle('on', b.dataset.r === m || (m === 'map' && b.dataset.r === 'map') || (m === 'board' && b.dataset.r === 'board'));
@@ -2375,7 +2386,7 @@
       setMode(b.dataset.r); return;
     }
     if (b.dataset.t) {                       // Komm-Bereiche: Brett zeigen + passenden Tab öffnen
-      setMode('board');
+      if (window.Win98 && Win98.active()) Win98.openOrFocus('colMsgs'); else setMode('board');
       tab = b.dataset.t;
       renderTabs();
       syncRail();
@@ -2400,13 +2411,18 @@
     Array.prototype.forEach.call(document.querySelectorAll('.r-it[data-r]'), function (b) {
       b.classList.toggle('on', b.dataset.r === (appEl().classList.contains('mode-cal') ? 'cal' : appEl().classList.contains('mode-map') ? 'map' : 'board'));
     });
-    if ($('railAdm')) $('railAdm').hidden = $('admOpen').hidden;
-    if ($('railAcc')) $('railAcc').hidden = $('qrOpen').hidden;
+    var adm = Account.isAdmin();   // wie die Knöpfe oben (data-p="admin"): nur für den Admin
+    if ($('railAdm')) $('railAdm').hidden = !adm || $('admOpen').hidden;
+    if ($('railAcc')) $('railAcc').hidden = !adm || $('qrOpen').hidden;
   }
   document.querySelector('.tabs').addEventListener('click', function () { setTimeout(syncRail, 0); });
 
   // ---------- Kalender ----------
   var calTab = 'week';
+  function calMonthActive() {
+    var in98 = window.Win98 && Win98.active();
+    return calTab === 'month' && (in98 ? $('calSec').classList.contains('active') : appEl().classList.contains('mode-cal'));
+  }
   function calRows(all) {                 // gefilterte Tasks (core.viewTasks beachtet Schrumpftunnel/H27-Schalter), gruppiert nach Woche/Tag
     var out = {};
     all.forEach(function (t) {
@@ -2424,8 +2440,8 @@
     var kk = (+t.k2 ? 'K2×' + t.k2 + ' ' : '') + (+t.k5 ? 'K5×' + t.k5 : '');
     var cls = t.closed || t.done ? 'done' : '';
     if (isProb) cls = 'warn';
-    var meta = esc(t.hall === '0' ? '' : 'H' + t.hall.replace(/[^0-9.]/g, '')) + (t.pos ? ' · ' + esc(t.pos) : '');
-    return '<div class="cblk ' + cls + '" data-kr="' + esc(t.kr) + '" title="KR ' + esc(t.kr) + ' · ' + (t.done ? 'bereit' : t.closed ? 'abgeschlossen' : 'offen') + (kk ? ' · ' + kk : '') + '">' +
+    var meta = t.pos ? esc(Halls.label(t.hall, t.pos)) : t.from ? 'aus Halle ' + esc(t.from) : '';
+    return '<div class="cblk ' + cls + '" data-kr="' + esc(t.kr) + '" data-id="' + esc(t.id) + '" title="KR ' + esc(t.kr) + ' · ' + (t.done ? 'bereit' : t.closed ? 'abgeschlossen' : 'offen') + (kk ? ' · ' + kk : '') + '">' +
       '<span>' + esc(t.kr) + (kk ? ' <span class="kk">' + kk + '</span>' : '') + '</span>' +
       (meta ? '<small>' + meta + '</small>' : '') + '</div>';
   }
@@ -2527,9 +2543,15 @@
     }
     var blk = e.target.closest('.cblk[data-kr]');
     if (blk) {                       // KRT-BLOCK -> zurück ins Brett, gefiltert auf diese KR
-      setMode('board');
-      $('krFilter').value = blk.dataset.kr;
-      $('krFilter').dispatchEvent(new Event('input'));
+      if (window.Win98 && Win98.active()) Win98.openOrFocus('colWeek'); else setMode('board');
+      allMode = true;                // „Alle KR“ mit sichtbarem Suchfeld: der Filter übersteht Live-Updates
+      krFilter = $('krFilter').value = blk.dataset.kr;
+      var ct = Store.get().tasks[blk.dataset.id];
+      if (ct && ct.pos) {
+        hallIdx = Math.max(0, Halls.all.findIndex(function (h) { return h.id === ct.hall; }));
+        sel = { hall: ct.hall, pos: ct.pos };
+      } else sel = ct ? { id: blk.dataset.id } : null;
+      render(Store.get());
     }
   });
   var modeRestored = false;
@@ -2540,6 +2562,27 @@
     syncRail();
   }
   // ================= Ende Rail/Kalender =================
+
+  // Schnittstelle für die Befehlszeile im Terminal-Design (js/term.js)
+  window.Dash = {
+    can: function (p) { return allowed(Store.get(), p); },
+    week: function () { return viewWeek; },
+    setWeek: function (w) { viewWeek = w; sel = null; allMode = false; weekLabel(); render(Store.get()); },
+    hall: function () { return Halls.all[hallIdx]; },
+    setHall: function (id) { hallIdx = Math.max(0, Halls.all.findIndex(function (h) { return h.id === id; })); sel = null; render(Store.get()); },
+    // Eintrag in Liste und Karte markieren: springt in seine Woche und Halle und klappt den Tag auf
+    select: function (id) {
+      var t = Store.get().tasks[id];
+      if (!t) return;
+      viewWeek = t.week; allMode = false; weekLabel();
+      dayPrefs.open[dayKey(t.day)] = 1; dayPrefs.hidden[t.day] = 0; saveDayPrefs();
+      if (t.pos) { hallIdx = Math.max(0, Halls.all.findIndex(function (h) { return h.id === t.hall; })); sel = { hall: t.hall, pos: t.pos }; } else sel = { id: id };
+      render(Store.get());
+    },
+    search: function (q) { setMode('board'); allMode = !!q; krFilter = $('krFilter').value = q; sel = null; render(Store.get()); },
+    setStatus: setTaskStatus,
+    mode: setMode
+  };
 
   Store.subscribe(pruneOld);
 
