@@ -663,6 +663,7 @@ svg.map.plan .cell-t { font-size: 15px; stroke: rgba(0,0,0,.55); stroke-width: .
   background: transparent; border: 0; border-left: 3px solid transparent; border-radius: 0;
   padding: 9px 12px; font-weight: 600; font-size: 13.5px; color: var(--text);
 }
+.r-it[hidden], .r-it .cnt[hidden] { display: none; }
 .r-it:hover { background: rgba(255,255,255,.05); }
 .r-it.on { background: linear-gradient(90deg, rgba(91,156,245,.14), transparent); border-left-color: var(--accent); }
 .r-it .ric { width: 20px; text-align: center; color: var(--accent); }

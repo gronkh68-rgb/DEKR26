@@ -489,7 +489,7 @@
       { id: 'colMsgs', sel: '#colMsgs', title: 'NACHRICHTEN.EXE' }
     ];
     var POSKEY = 'dekr-98-pos';
-    var built = false, windows = [], zTop = 100, clockIv = null, focusedId = null, bootTimer = null, ctxEl = null, bootWaitMo = null, railHome = null;
+    var built = false, windows = [], Z_BASE = 100, clockIv = null, focusedId = null, bootTimer = null, ctxEl = null, bootWaitMo = null, railHome = null;
     function loadPos() { try { return JSON.parse(localStorage.getItem(POSKEY)) || {}; } catch (e) { return {}; } }
     function savePos(all) { try { localStorage.setItem(POSKEY, JSON.stringify(all)); } catch (e) { /* nur für diese Sitzung */ } }
     function persist(win) {
@@ -503,7 +503,10 @@
     }
     function findWin(id) { for (var i = 0; i < windows.length; i++) if (windows[i].def.id === id) return windows[i]; return null; }
     function bringFront(win) {
-      zTop++; win.el.style.zIndex = zTop; focusedId = win.def.id;
+      // Reihenfolge neu durchnummerieren statt endlos hochzuzählen: Fenster bleiben immer unter Taskleiste und Dialogen (css/win98.css)
+      windows.filter(function (w) { return w !== win; }).sort(function (a, b) { return a.el.style.zIndex - b.el.style.zIndex; })
+        .concat(win).forEach(function (w, i) { w.el.style.zIndex = Z_BASE + 1 + i; });
+      focusedId = win.def.id;
       windows.forEach(function (w) { w.el.classList.toggle('active', w === win); });
       renderTaskbar();
     }
@@ -734,7 +737,7 @@
         el.appendChild(resize);
         var r = saved[def.id] || defaultRect(i);
         el.style.left = r.x + 'px'; el.style.top = r.y + 'px'; el.style.width = r.w + 'px'; el.style.height = r.h + 'px';
-        el.style.zIndex = ++zTop;   // jedes Fenster braucht von Anfang an einen z-index über den Desktop-Icons, sonst scheinen die durch
+        el.style.zIndex = Z_BASE + 1 + i;   // jedes Fenster braucht von Anfang an einen z-index über den Desktop-Icons, sonst scheinen die durch
         var win = { def: def, el: el, bar: bar, resize: resize, state: 'open' };
         windows.push(win);
         wireDrag(win); wireResize(win);

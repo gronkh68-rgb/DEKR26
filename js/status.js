@@ -45,8 +45,10 @@
       if (!q) { show(HEAD + '<div class="sq-note sq-bad">Dieser Code ist nicht mehr gültig.</div>'); return; }
       var c = q.g && q.g[q.gen];
       if (c) { show(header(q)); finish(q); return; }
+      // Blanko-Code oder nach einer Bestätigung schon wieder freigegeben: nichts zu bestätigen
+      if (q.kr === '–') { show(HEAD + '<div class="sq-note sq-bad">Diesem Code ist gerade keine KR zugewiesen.</div>'); return; }
       Store.raw('/sqr/' + id + '/g/' + q.gen, { method: 'PUT', body: JSON.stringify({ at: Date.now() }) }).then(function (r) {
-        if (!r.ok) throw new Error(r.status === 403 ? 'Dieser Code wurde inzwischen schon bestätigt oder neu zugewiesen.' : 'Keine Verbindung.');
+        if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? 'Dieser Code wurde inzwischen schon bestätigt oder neu zugewiesen.' : 'Keine Verbindung.');
         window.Push.send('', 'Status-QR bestätigt', 'KR ' + q.kr + ' bestätigt (Status-QR)', 3, ['white_check_mark']);
         show(header(q));
         finish(q);

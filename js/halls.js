@@ -265,6 +265,9 @@ window.Halls = (function () {
     },
     // Gibt es den Buchstaben (die Zeile) in dieser Halle?
     hasRow: function (id, letter) { return spec(this.get(id)).rows.indexOf(letter) >= 0; },
+    // Spaltennummer im Raster der Halle (auch ausgeblendete Spalten zählen, deren Positionen werden trotzdem gezeigt)
+    hasCol: function (id, num) { return num >= 1 && num <= spec(this.get(id)).cols; },
+    colCount: function (id) { return spec(this.get(id)).cols; },
     rowLetters: function (id) { return spec(this.get(id)).rows; },
     // Hallen, in denen die Position existiert
     find: function (pos) {

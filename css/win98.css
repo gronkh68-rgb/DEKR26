@@ -189,3 +189,11 @@ input, textarea {
   .w98-bar { display: none; }
   #w98Icons { display: none; }
 }
+
+/* ---- Ebenen: Fenster 101–104, Taskleiste 400, Start-Menü 410, darüber Dialoge und Hinweise ---- */
+.lockcover { z-index: 290; }
+.modal { z-index: 420; }
+.prf-wrap { z-index: 430; }
+.toast { z-index: 440; }
+#errbar { z-index: 445 !important; }
+:root body #verTag { z-index: 390; bottom: 43px; opacity: 1; color: #fff; }
